@@ -37,4 +37,9 @@ assert.equal(filterHikes([{ ...hike(0), lengthMiles: undefined }], filters).leng
 const { positiveNumber } = require('../src/hikes.ts');
 for (const [text, value] of [['3.5', 3.5], ['3,5', 3.5], [' 5 ', 5], ['.5', 0.5], ['120', 120]]) assert.equal(positiveNumber(text), value);
 for (const text of ['', '0', '-1', '1,000', '1e3', '0x10', 'abc', '3.5.1']) assert.equal(positiveNumber(text), undefined, text);
+const { hasHike, insertHike, toggle } = require('../src/journal.ts');
+assert.deepEqual([0, 1, 2].map(rank => insertHike([hike('a'), hike('b')], hike('new'), rank).map(h => h.id).join()), ['new,a,b', 'a,new,b', 'a,b,new']);
+assert.ok(hasHike([hike('a')], ' trail A '));
+assert.ok(!hasHike([hike('a')], 'Trail B'));
+assert.deepEqual(toggle(toggle(['x'], 'y'), 'x'), ['y']);
 console.log('Ranking, seven-hike unlock, insertion boundaries, number entry, and combined filters passed.');
