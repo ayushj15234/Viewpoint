@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, Press } from './HikeScreens';
+import { colors, page, Press } from './HikeScreens';
 import { difficultyLabels, Hike } from './hikes';
 import { CALIBRATION_COUNT, filterHikes, ListFilters, personalScore } from './ranking';
 
@@ -12,7 +12,7 @@ export function YourLists({ hikes, saved, onOpen }: { hikes: Hike[]; saved: Hike
   function choices<K extends keyof ListFilters>(key: K, values: { label: string; value: ListFilters[K] }[]) {
     return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.choices}>{values.map(item => <Press key={String(item.value)} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityState={{ selected: filters[key] === item.value }} onPress={() => setFilters(current => ({ ...current, [key]: item.value }))} style={[s.choice, filters[key] === item.value && s.selected]}><Text style={[s.choiceText, filters[key] === item.value && s.selectedText]}>{item.label}</Text></Press>)}</ScrollView>;
   }
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[page, s.body]}>
     <Text accessibilityRole="header" style={s.title}>Your lists</Text><Text style={s.help}>Your trails, sorted for the kind of day you want.</Text>
     <View style={s.choices}>{['Ranked', 'Want to hike'].map(item => <Press key={item} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityState={{ selected: source === item }} style={[s.choice, source === item && s.selected]} onPress={() => setSource(item)}><Text style={[s.choiceText, source === item && s.selectedText]}>{item}</Text></Press>)}</View>
     <View style={s.calibration}><Text style={s.label}>{hikes.length < CALIBRATION_COUNT ? `Your scores unlock at 7 hikes · ${hikes.length}/7` : 'Your personal scores are unlocked'}</Text><Text style={s.help}>{hikes.length < CALIBRATION_COUNT ? 'Log and compare seven different hikes to reveal your scores. Your list stays available while we learn your preferences.' : 'Scores reflect your comparisons and update as you rank more hikes.'}</Text></View>

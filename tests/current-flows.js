@@ -110,6 +110,25 @@ async page => {
   const plus = await page.getByRole('button', { name: 'Log a hike', exact: true }).boundingBox();
   check(Math.abs(plus.x + plus.width / 2 - 160) < 1, 'Plus remains centered');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No narrow viewport overflow');
+
+  // Laptop width: left menu instead of bottom tabs, and an open form survives a resize.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Waits for the Feed tab to sit near the top (left menu) or the bottom (phone tabs).
+  const feedTabAt = place => page.waitForFunction(where => {
+    const tab = document.querySelector('[role="tab"][aria-label="Feed"]');
+    return tab && (tab.getBoundingClientRect().y > innerHeight / 2 ? 'bottom' : 'top') === where;
+  }, place);
+  await feedTabAt('top');
+  await page.getByRole('button', { name: /Test trail 7/ }).click();
+  await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your rankings', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
+  await hikeName.fill('Resize me');
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(await hikeName.inputValue() === 'Resize me', 'Resizing keeps the form');
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await feedTabAt('bottom');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, 320px layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, 320px layout, laptop layout', errors };
 }

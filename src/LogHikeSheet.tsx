@@ -6,11 +6,13 @@ import { colors, Press } from './HikeScreens';
 import { difficultyLabels, Hike, positiveNumber } from './hikes';
 import { comparisonBounds } from './ranking';
 import { hasHike, NewHike } from './journal';
+import { useWide } from './Navigation';
 
 const green = colors.green;
 
 // The form and the comparison step. Give it a new key each time it opens so it starts empty.
 export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: { visible: boolean; initialName: string; hikes: Hike[]; onSave: (hike: NewHike, rank: number) => void; onClose: () => void }) {
+  const wide = useWide();
   const [name, setName] = useState(initialName);
   const [notes, setNotes] = useState('');
   const [sentiment, setSentiment] = useState<Hike['sentiment']>();
@@ -52,7 +54,9 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
   const missing = [!name.trim() && 'a hike name', !sentiment && 'how it went', !difficulty && 'the difficulty'].filter(Boolean);
   const canSave = Boolean(!missing.length && positive(duration) && positive(length));
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} presentationStyle={wide ? 'overFullScreen' : 'pageSheet'} transparent={wide} onRequestClose={close}>
+      <View style={[s.flex, wide && s.backdrop]}>
+      <View style={wide ? s.card : s.flex}>
       <SafeAreaView style={s.safe}>
         <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={s.sheetHeader}>
@@ -73,6 +77,8 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      </View>
+      </View>
     </Modal>
   );
 }
@@ -85,6 +91,8 @@ function Rating({ label, description, value, onChange }: { label: string; descri
 }
 
 const s = StyleSheet.create({
+  backdrop: { alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(32, 56, 44, 0.45)' },
+  card: { width: '100%', maxWidth: 600, height: '100%', maxHeight: 780, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.cream },
   safe: { flex: 1, backgroundColor: colors.cream },
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4, color: colors.ink },
