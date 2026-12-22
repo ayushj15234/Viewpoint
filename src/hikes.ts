@@ -36,3 +36,12 @@ export const friendReviews: FriendReview[] = [
     photo: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1200&q=80',
   },
 ];
+
+// Reads a typed distance or duration. Accepts 3.5 and 3,5, since some phone keyboards only offer a comma.
+// Returns undefined for anything else, including 1,000, which could mean one or one thousand.
+export function positiveNumber(text: string): number | undefined {
+  const value = text.trim();
+  if (!/^(\d+\.?\d*|\.\d+|\d*,\d{1,2})$/.test(value)) return undefined;
+  const number = Number(value.replace(',', '.'));
+  return number > 0 ? number : undefined;
+}

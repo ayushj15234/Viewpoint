@@ -1,11 +1,11 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import Feather from '@expo/vector-icons/Feather';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Alert, BackHandler, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { difficultyLabels, friendReviews, Hike, FriendReview } from './src/hikes';
+import { difficultyLabels, friendReviews, Hike, FriendReview, positiveNumber } from './src/hikes';
 import { YourLists } from './src/YourLists';
 import { comparisonBounds, personalScore } from './src/ranking';
 import { colors, HikeDetails, Press } from './src/HikeScreens';
@@ -31,6 +31,7 @@ export default function App() {
   const [bounds, setBounds] = useState<{ low: number; high: number } | null>(null);
   const [formError, setFormError] = useState('');
   const [difficulty, setDifficulty] = useState(0);
+  const savedAt = useRef(0);
   useEffect(() => {
     if (!selectedHike && !settings) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { setSelectedHike(null); setSettings(false); return true; });
@@ -47,9 +48,10 @@ export default function App() {
     if (next.low === next.high) finishRanking(next.low); else setBounds(next);
   }
   function finishRanking(index: number) {
-    const hike: Hike = { id: Date.now().toString(), name: name.trim(), sentiment, difficulty, notes: notes.trim(), location: location.trim() || undefined, durationMinutes: duration.trim() ? Number(duration) : undefined, lengthMiles: length.trim() ? Number(length) : undefined };
+    const hike: Hike = { id: Date.now().toString(), name: name.trim(), sentiment, difficulty, notes: notes.trim(), location: location.trim() || undefined, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length) };
     setHikes(current => [...current.slice(0, index), hike, ...current.slice(index)]);
     setBounds(null);
+    savedAt.current = Date.now();
     setAdding(false); setSelectedHike(null); setTab('My hikes');
   }
   function compare(preferNew: boolean) {
@@ -70,24 +72,30 @@ export default function App() {
       ]);
     } else setAdding(false);
   }
-  const positive = (value: string) => !value.trim() || (Number.isFinite(Number(value)) && Number(value) > 0);
+  const positive = (value: string) => !value.trim() || positiveNumber(value) !== undefined;
   const missing = [!name.trim() && 'a hike name', !sentiment && 'how it went', !difficulty && 'the difficulty'].filter(Boolean);
   const canSave = Boolean(!missing.length && positive(duration) && positive(length));
+  function openSettings() {
+    // Save sits above the menu button, so ignore the second click of a double-click on Save.
+    if (Date.now() - savedAt.current > 500) setSettings(true);
+  }
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.safe}>
         <StatusBar style="dark" />
-        {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={openLog} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : <>
+        {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={openLog} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+        {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
+        <View style={[s.flex, (settings || selectedHike) && s.hidden]}>
         <View style={s.header}>
           <View style={s.brand}><FontAwesome5 name="mountain" size={22} color={green} /><Text style={s.wordmark}>viewpoint</Text></View>
-          <Press accessibilityRole="button" accessibilityLabel="Open settings" onPress={() => setSettings(true)} style={s.menu}><Feather name="menu" size={25} color={green} /></Press>
+          <Press accessibilityRole="button" accessibilityLabel="Open settings" onPress={openSettings} style={s.menu}><Feather name="menu" size={25} color={green} /></Press>
         </View>
-        {tab === 'Friends' ? <HomeScreen saved={saved} onSave={id => setSaved(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={hikes} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen hikes={hikes} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={() => setSettings(true)} /> : <YourLists hikes={hikes} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+        {tab === 'Friends' ? <HomeScreen saved={saved} onSave={id => setSaved(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={hikes} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen hikes={hikes} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={hikes} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
 
         <View style={s.bottomNav}>
           {([{ tab: 'Friends', label: 'Feed', icon: 'home' }, { tab: 'My hikes', label: 'Your lists', icon: 'list' }, { tab: 'add', label: 'Log a hike', icon: 'plus' }, { tab: 'Rankings', label: 'Rankings', icon: 'bar-chart-2' }, { tab: 'Profile', label: 'Profile', icon: 'user' }] as const).map(item => item.tab === 'add' ? <Press key="add" accessibilityRole="button" accessibilityLabel="Log a hike" onPress={() => openLog()} style={s.navItem}><View style={s.logIcon}><Feather name="plus" size={24} color={colors.white} /></View></Press> : <Press key={item.tab} accessibilityRole="tab" accessibilityLabel={item.tab === 'Rankings' ? 'Your rankings' : item.label} accessibilityState={{ selected: tab === item.tab }} onPress={() => setTab(item.tab)} style={s.navItem}><Feather name={item.icon} size={23} color={tab === item.tab ? green : colors.muted} /><Text style={[s.navLabel, tab === item.tab && s.navSelected]}>{item.label}</Text></Press>)}
         </View>
-        </>}
+        </View>
         <Modal visible={adding} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeLog}>
           <SafeAreaView style={s.safe}>
             <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -127,7 +135,7 @@ const s = StyleSheet.create({
   // Matches the other tabs' icon + gap + label height (23 + 5 + ~14).
   logIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: green, alignItems: 'center', justifyContent: 'center' },
   navLabel: { color: colors.muted, fontSize: 11, textAlign: 'center' }, navSelected: { color: green, fontWeight: '600' },
-  safe: { flex: 1, backgroundColor: colors.cream }, flex: { flex: 1 },
+  safe: { flex: 1, backgroundColor: colors.cream }, flex: { flex: 1 }, hidden: { display: 'none' },
   header: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   wordmark: { fontSize: 23, fontWeight: '600', letterSpacing: -0.5, color: colors.green },

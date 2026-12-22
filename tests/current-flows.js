@@ -3,7 +3,56 @@ async page => {
   page.on('pageerror', error => errors.push(error.message));
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   await page.setViewportSize({ width: 390, height: 844 });
+  // Sample photos come from another website. Blocking them keeps runs repeatable and checks the fallback.
+  await page.route('https://images.unsplash.com/**', route => route.abort());
   await page.goto('http://localhost:8095');
+  await page.getByText('Photo unavailable', { exact: true }).first().waitFor();
+  check(await page.getByRole('button', { name: /^View .*reviewed by/ }).count() === 3, 'Feed shows three sample reviews');
+  await page.getByText('Sample feed · People and reviews are fictional.', { exact: true }).waitFor();
+
+  // Log this hike: prefilled name, and a discard warning only after a change.
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  const hikeName = dialog.getByRole('textbox', { name: 'Hike name', exact: true });
+  await page.evaluate(() => { window.__prompts = 0; window.confirm = () => { window.__prompts++; return false; }; });
+  await page.getByRole('button', { name: 'View Lake Minnewaska, reviewed by Sam Patel', exact: true }).click();
+  await page.getByRole('heading', { name: 'Lake Minnewaska', exact: true }).waitFor();
+  await page.getByText('Fairly easy', { exact: true }).filter({ visible: true }).waitFor();
+  await page.setViewportSize({ width: 320, height: 700 });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Details fit a narrow viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Log this hike', exact: true }).click();
+  check(await hikeName.inputValue() === 'Lake Minnewaska', 'Log this hike prefills the name');
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
+  check(await page.evaluate(() => window.__prompts === 0), 'Unchanged form closes without a warning');
+  await page.getByRole('button', { name: 'Log this hike', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Hike notes', exact: true }).fill('A great morning.');
+  await cancel.click();
+  check(await page.evaluate(() => window.__prompts === 1), 'Changed form asks before discarding');
+  check(await dialog.getByRole('textbox', { name: 'Hike notes', exact: true }).inputValue() === 'A great morning.', 'Keep editing preserves notes');
+  await hikeName.fill('   ');
+  await dialog.getByRole('radio', { name: 'Loved it', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
+  check(await save.isDisabled(), 'Blank name cannot save');
+  await page.evaluate(() => { window.confirm = () => true; });
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
+
+  // Going back keeps the feed filter and scroll position.
+  await page.getByRole('button', { name: 'Easy days', exact: true }).click();
+  const lake = page.getByRole('button', { name: /^View Lake Minnewaska/ });
+  await lake.scrollIntoViewIfNeeded();
+  const before = (await lake.boundingBox()).y;
+  await lake.click();
+  await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
+  check(await page.getByRole('button', { name: /^View .*reviewed by/ }).count() === 1, 'Back keeps the filter');
+  check(Math.abs((await lake.boundingBox()).y - before) < 2, 'Back keeps the scroll position');
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+
+
   await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByText('Settings', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -26,17 +75,21 @@ async page => {
     check(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Invalid duration blocked');
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
     await page.getByRole('textbox', { name: 'Length in miles' }).fill('4');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Hike notes', exact: true }).fill(`Notes for trail ${i}`);
+    if (i === 1) await page.getByRole('button', { name: 'Save', exact: true }).dblclick();
+    else await page.getByRole('button', { name: 'Save', exact: true }).click();
     if (i > 1) {
       await page.getByText('Which hike did you enjoy more?', { exact: true }).waitFor();
       while (await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).count()) await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).click();
     }
+    await dialog.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Your lists' }).waitFor();
     if (i < 7) await page.getByText(`Your scores unlock at 7 hikes`, { exact: false }).waitFor();
   }
   await page.getByText('Your personal scores are unlocked', { exact: true }).waitFor();
   await page.getByRole('button', { name: /Test trail 7/ }).click();
   await page.getByText('Your personal score', { exact: true }).waitFor();
+  await page.getByText('Notes for trail 7', { exact: true }).waitFor();
   check(!(await page.getByText('Revealed after seven ranked hikes', { exact: true }).count()), 'Detail unlocked');
   await page.getByRole('button', { name: /Back to/ }).click();
   await page.getByRole('button', { name: /1 hour/, exact: false }).click();
@@ -57,7 +110,6 @@ async page => {
   const plus = await page.getByRole('button', { name: 'Log a hike', exact: true }).boundingBox();
   check(Math.abs(plus.x + plus.width / 2 - 160) < 1, 'Plus remains centered');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'No narrow viewport overflow');
-  await page.screenshot({ path: '.playwright-cli/current-lists.png' });
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, 320px layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, 320px layout', errors };
 }
