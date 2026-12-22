@@ -8,6 +8,9 @@ export const colors = {
   line: '#D6DCCE', soft: '#E9EEDF', fill: '#EEF0E9', white: '#FFFFFF', error: '#A3362A',
 };
 
+// Keeps pages at a readable width on laptops. Phones are narrower than this, so nothing changes there.
+export const page = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
+
 // Highlights on touch-down, like native rows and buttons, instead of waiting for release.
 export function Press({ style, ...props }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle> }) {
   return <Pressable {...props} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]} />;
@@ -33,7 +36,7 @@ export function ReviewRatings({ hike }: { hike: FriendReview }) {
 }
 
 export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [], onSave }: { onOpen: (hike: FriendReview) => void; header?: React.ReactNode; reviews?: FriendReview[]; saved?: string[]; onSave?: (id: string) => void }) {
-  return <ScrollView contentContainerStyle={s.feed}>
+  return <ScrollView contentContainerStyle={[page, s.feed]}>
     {header}
     <View style={s.preview}>
       <Feather name="info" size={17} color={colors.green} />
@@ -61,11 +64,11 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
 export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
-    <View style={s.navigation}>
+    <View style={s.navigationBar}><View style={[page, s.navigation]}>
       <Press onPress={onBack} accessibilityRole="button" accessibilityLabel={`Back to ${backLabel}`} style={s.back}><Feather name="arrow-left" size={22} color={colors.green} /><Text style={s.backText}>{backLabel}</Text></Press>
       <Text style={s.navigationTitle}>Hike details</Text>
-    </View>
-    <ScrollView contentContainerStyle={s.detailContent}>
+    </View></View>
+    <ScrollView contentContainerStyle={[page, s.detailContent]}>
       <Text accessibilityRole="header" style={s.detailTitle}>{hike.name}</Text>
       {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? `${hike.durationMinutes} min` : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
@@ -108,7 +111,7 @@ const s = StyleSheet.create({
   photoFallback: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 }, photoStatus: { color: colors.muted, fontSize: 13 },
   viewDetails: { color: colors.green, fontWeight: '600', fontSize: 14, paddingTop: 16, paddingBottom: 4 },
   end: { textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 20, paddingVertical: 20 },
-  detail: { flex: 1 }, navigation: { paddingHorizontal: 24, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  detail: { flex: 1 }, navigationBar: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, navigation: { paddingHorizontal: 24, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   back: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }, backText: { color: colors.green, fontSize: 16 },
   navigationTitle: { color: colors.muted, fontSize: 14, flexShrink: 1 }, detailContent: { padding: 24, paddingBottom: 40 },
   detailTitle: { color: colors.ink, fontWeight: '700', fontSize: 30, lineHeight: 36, letterSpacing: -0.4 }, detailLocation: { color: colors.muted, fontSize: 16, marginTop: 7 },

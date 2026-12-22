@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { colors, FriendsFeed, Press, TrailPhoto } from './HikeScreens';
+import { colors, FriendsFeed, page, Press, TrailPhoto } from './HikeScreens';
 import { friendReviews, FriendReview } from './hikes';
 
 type Filter = 'All hikes' | 'Easy days' | 'Big climbs' | 'Next up';
@@ -29,7 +29,7 @@ export function HomeScreen({ saved, onSave, onOpen }: { saved: string[]; onSave:
 }
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
-  return <View style={s.grow}><View style={s.settingsHeader}><Press accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.clear}><Feather name="arrow-left" size={23} color={colors.green} /></Press><Text style={s.section}>Settings</Text></View><ScrollView contentContainerStyle={s.settingsBody}>
+  return <View style={s.grow}><View style={s.settingsBar}><View style={[page, s.settingsHeader]}><Press accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.clear}><Feather name="arrow-left" size={23} color={colors.green} /></Press><Text style={s.section}>Settings</Text></View></View><ScrollView contentContainerStyle={[page, s.settingsBody]}>
     <Text style={s.settingsTitle}>Make yourself at home.</Text><Text style={s.settingsIntro}>Your Viewpoint preferences and app information.</Text>
     <Text style={s.groupTitle}>Appearance</Text><View style={s.settingRow}><Text style={s.rowTitle}>Theme</Text><Text style={s.help}>Light · Evergreen & cream</Text></View>
     <Text style={s.groupTitle}>Your data</Text><View style={s.settingRow}><Text style={s.rowTitle}>Preview storage</Text><Text style={s.description}>Hikes and your Next up list stay for this session. They reset when the app restarts.</Text></View>
@@ -43,5 +43,5 @@ const s = StyleSheet.create({
   filters: { gap: 8, paddingVertical: 18 }, chip: { minHeight: 36, paddingHorizontal: 15, borderRadius: 18, backgroundColor: colors.soft, justifyContent: 'center' }, activeChip: { backgroundColor: colors.green }, chipText: { fontSize: 14, fontWeight: '600', color: colors.green }, activeText: { color: colors.white },
   nextUp: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 19, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, nextIcon: { width: 40, alignItems: 'center' }, nextTitle: { fontSize: 16, fontWeight: '600', color: colors.ink }, help: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12, minHeight: 30 }, section: { fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2, color: colors.ink, flexShrink: 1 }, collections: { gap: 16, paddingBottom: 3 }, collection: { width: 220 }, collectionTitle: { fontSize: 17, fontWeight: '600', color: colors.ink, marginTop: 12 }, reset: { color: colors.green, fontSize: 14, fontWeight: '600' },
-  settingsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth }, settingsBody: { padding: 24 }, settingsTitle: { fontSize: 34, lineHeight: 41, color: colors.ink, fontWeight: '700', letterSpacing: -0.4 }, settingsIntro: { fontSize: 16, lineHeight: 24, color: colors.muted, marginTop: 10 }, groupTitle: { color: colors.green, fontSize: 15, fontWeight: '600', marginTop: 30, marginBottom: 8 }, settingRow: { paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, rowTitle: { fontSize: 17, color: colors.ink, fontWeight: '500' }, description: { fontSize: 15, lineHeight: 23, color: colors.muted, marginTop: 6 },
+  settingsBar: { borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth }, settingsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }, settingsBody: { padding: 24 }, settingsTitle: { fontSize: 34, lineHeight: 41, color: colors.ink, fontWeight: '700', letterSpacing: -0.4 }, settingsIntro: { fontSize: 16, lineHeight: 24, color: colors.muted, marginTop: 10 }, groupTitle: { color: colors.green, fontSize: 15, fontWeight: '600', marginTop: 30, marginBottom: 8 }, settingRow: { paddingVertical: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, rowTitle: { fontSize: 17, color: colors.ink, fontWeight: '500' }, description: { fontSize: 15, lineHeight: 23, color: colors.muted, marginTop: 6 },
 });

@@ -1,13 +1,13 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { colors, Press } from './HikeScreens';
+import { colors, page, Press } from './HikeScreens';
 import { difficultyLabels, Hike } from './hikes';
 import { CALIBRATION_COUNT, personalScores } from './ranking';
 
 export function RankingsScreen({ hikes, onOpen, onAdd }: { hikes: Hike[]; onOpen: (hike: Hike) => void; onAdd: () => void }) {
   const unlocked = hikes.length >= CALIBRATION_COUNT;
   const scores = personalScores(hikes);
-  return <ScrollView contentContainerStyle={s.body}>
+  return <ScrollView contentContainerStyle={[page, s.body]}>
     <Text accessibilityRole="header" style={s.title}>Your rankings</Text>
     <Text style={s.help}>The trails you love, in your own order.</Text>
     <View style={s.notice}><Feather name={unlocked ? 'check-circle' : 'lock'} size={22} color={colors.green} /><View style={s.grow}><Text style={s.name}>{unlocked ? 'Your scores are unlocked' : `${hikes.length}/7 hikes ranked`}</Text><Text style={s.help}>{unlocked ? 'Your comparisons shape these scores. They update with each new hike.' : 'Rank seven different hikes to reveal your personal scores. Keep comparing as you go.'}</Text></View></View>
@@ -17,7 +17,7 @@ export function RankingsScreen({ hikes, onOpen, onAdd }: { hikes: Hike[]; onOpen
 }
 
 export function ProfileScreen({ hikes, savedCount, onLists, onRankings, onSettings }: { hikes: Hike[]; savedCount: number; onLists: () => void; onRankings: () => void; onSettings: () => void }) {
-  return <ScrollView contentContainerStyle={s.body}><Text accessibilityRole="header" style={s.title}>Profile</Text><View style={s.identity}><View style={s.avatar}><Feather name="user" size={30} color={colors.green} /></View><View style={s.grow}><Text style={s.emptyTitle}>Your trail journal</Text><Text style={s.help}>Local preview · No account connected</Text></View></View><Text style={s.help}>A home for the hikes you remember and the ones still ahead.</Text>
+  return <ScrollView contentContainerStyle={[page, s.body]}><Text accessibilityRole="header" style={s.title}>Profile</Text><View style={s.identity}><View style={s.avatar}><Feather name="user" size={30} color={colors.green} /></View><View style={s.grow}><Text style={s.emptyTitle}>Your trail journal</Text><Text style={s.help}>Local preview · No account connected</Text></View></View><Text style={s.help}>A home for the hikes you remember and the ones still ahead.</Text>
     {[{ title: 'Your lists', detail: `${savedCount} saved for another day`, icon: 'list' as const, action: onLists }, { title: 'Your rankings', detail: `${hikes.length} hikes ranked`, icon: 'bar-chart-2' as const, action: onRankings }, { title: 'Settings', detail: 'Appearance and app information', icon: 'settings' as const, action: onSettings }].map(item => <Press key={item.title} accessibilityRole="button" onPress={item.action} style={s.row}><Feather name={item.icon} size={22} color={colors.green} /><View style={s.grow}><Text style={s.name}>{item.title}</Text><Text style={s.help}>{item.detail}</Text></View><Feather name="chevron-right" size={20} color={colors.muted} /></Press>)}
     <Text style={s.help}>Your hikes, saved trails, and rankings stay for this session. Accounts and storage come later.</Text>
   </ScrollView>;
