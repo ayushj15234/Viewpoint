@@ -34,4 +34,7 @@ const filters = { location: 'new YORK', difficulty: 3, duration: 120, length: 4 
 assert.equal(filterHikes(ranked, filters).length, 7);
 for (const mismatch of [{ location: 'Jersey' }, { difficulty: 1 }, { duration: 119 }, { length: 3.9 }]) assert.equal(filterHikes(ranked, { ...filters, ...mismatch }).length, 0);
 assert.equal(filterHikes([{ ...hike(0), lengthMiles: undefined }], filters).length, 0);
-console.log('Ranking, seven-hike unlock, insertion boundaries, and combined filters passed.');
+const { positiveNumber } = require('../src/hikes.ts');
+for (const [text, value] of [['3.5', 3.5], ['3,5', 3.5], [' 5 ', 5], ['.5', 0.5], ['120', 120]]) assert.equal(positiveNumber(text), value);
+for (const text of ['', '0', '-1', '1,000', '1e3', '0x10', 'abc', '3.5.1']) assert.equal(positiveNumber(text), undefined, text);
+console.log('Ranking, seven-hike unlock, insertion boundaries, number entry, and combined filters passed.');

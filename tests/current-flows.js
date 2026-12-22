@@ -18,7 +18,7 @@ async page => {
   await page.evaluate(() => { window.__prompts = 0; window.confirm = () => { window.__prompts++; return false; }; });
   await page.getByRole('button', { name: 'View Lake Minnewaska, reviewed by Sam Patel', exact: true }).click();
   await page.getByRole('heading', { name: 'Lake Minnewaska', exact: true }).waitFor();
-  await page.getByText('Fairly easy', { exact: true }).waitFor();
+  await page.getByText('Fairly easy', { exact: true }).filter({ visible: true }).waitFor();
   await page.setViewportSize({ width: 320, height: 700 });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Details fit a narrow viewport');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -40,6 +40,18 @@ async page => {
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
+
+  // Going back keeps the feed filter and scroll position.
+  await page.getByRole('button', { name: 'Easy days', exact: true }).click();
+  const lake = page.getByRole('button', { name: /^View Lake Minnewaska/ });
+  await lake.scrollIntoViewIfNeeded();
+  const before = (await lake.boundingBox()).y;
+  await lake.click();
+  await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
+  check(await page.getByRole('button', { name: /^View .*reviewed by/ }).count() === 1, 'Back keeps the filter');
+  check(Math.abs((await lake.boundingBox()).y - before) < 2, 'Back keeps the scroll position');
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+
 
   await page.getByRole('button', { name: 'Open settings' }).click();
   await page.getByText('Settings', { exact: true }).waitFor();
@@ -64,7 +76,8 @@ async page => {
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
     await page.getByRole('textbox', { name: 'Length in miles' }).fill('4');
     await page.getByRole('textbox', { name: 'Hike notes', exact: true }).fill(`Notes for trail ${i}`);
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    if (i === 1) await page.getByRole('button', { name: 'Save', exact: true }).dblclick();
+    else await page.getByRole('button', { name: 'Save', exact: true }).click();
     if (i > 1) {
       await page.getByText('Which hike did you enjoy more?', { exact: true }).waitFor();
       while (await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).count()) await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).click();
