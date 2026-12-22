@@ -1,16 +1,30 @@
-# Frontend interaction checks
+# Tests
 
-Run Expo's web preview on port 8095, then use Playwright CLI:
+GitHub runs all of these on every push (see `.github/workflows/checks.yml`). On Windows PowerShell, use `npm.cmd` and `npx.cmd`.
 
-```powershell
-npx.cmd expo start --web --port 8095
+## Quick checks
+
+```bash
+npm run typecheck
+npm test
 ```
 
-In another terminal (requires `playwright-cli`):
+`ranking.cjs` covers scores, comparisons and list filters. `native-text.cjs` catches loose text that would crash on a phone but not in a browser.
 
-```powershell
-playwright-cli.cmd -s=viewpoint-test open http://localhost:8095 --browser=chrome
-playwright-cli.cmd -s=viewpoint-test run-code --filename=tests/frontend-smoke.js
+## Browser test
+
+Install the browser once:
+
+```bash
+npm install --no-save playwright@1.66.1
+npx playwright install chromium
 ```
 
-The test reloads the app, which clears temporary hikes. It checks the sample feed, details, form validation, save and cancel paths, photo failures, and a 320px viewport. Confirmation responses and image failures are controlled during the test. This is a browser test of shared React Native code, not native device or gesture verification.
+Then build the web version and test it. Port 8095 must be free.
+
+```bash
+npx expo export --platform web
+npm run test:web
+```
+
+`current-flows.js` covers the sample feed, missing photos, the log form, comparisons, the seven-hike score unlock, filters, settings and a 320px screen. Sample photos are blocked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.
