@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, page, Press } from './HikeScreens';
-import { difficultyLabels, Hike } from './hikes';
+import { difficultyLabels, formatDate, Hike } from './hikes';
 import { CALIBRATION_COUNT, filterHikes, ListFilters, personalScore } from './ranking';
 
 const empty: ListFilters = { location: '', difficulty: 0, duration: 0, length: 0 };
@@ -22,9 +22,9 @@ export function YourLists({ hikes, saved, onOpen }: { hikes: Hike[]; saved: Hike
     <Text style={s.label}>Length</Text>{choices('length', [{ label: 'Any', value: 0 }, { label: '≤ 3 miles', value: 3 }, { label: '≤ 6 miles', value: 6 }, { label: '≤ 10 miles', value: 10 }])}
     <Press accessibilityRole="button" style={s.reset} onPress={() => setFilters(empty)}><Text style={s.choiceText}>Reset filters</Text></Press>
     <Text style={s.help}>{matches.length} {matches.length === 1 ? 'hike' : 'hikes'} · Filters apply automatically. Missing details are excluded when that filter is active.</Text>
-    {matches.map(hike => <Press key={hike.id} accessibilityRole="button" onPress={() => onOpen(hike)} style={s.row}><View style={{ flex: 1 }}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.durationMinutes !== undefined ? `${hike.durationMinutes} min` : 'Duration not added'} · {hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : 'Length not added'}</Text></View><Text style={s.score}>{source === 'Ranked' ? personalScore(hike.id, hikes)?.toFixed(1) ?? 'Locked' : 'Saved'}</Text></Press>)}
+    {matches.map(hike => <Press key={hike.id} accessibilityRole="button" onPress={() => onOpen(hike)} style={s.row}><View style={{ flex: 1 }}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.durationMinutes !== undefined ? `${hike.durationMinutes} min` : 'Duration not added'} · {hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : 'Length not added'}</Text>{hike.hikedOn && <Text style={s.help}>Hiked {formatDate(hike.hikedOn)}</Text>}</View><Text style={s.score}>{source === 'Ranked' ? personalScore(hike.id, hikes)?.toFixed(1) ?? 'Locked' : 'Saved'}</Text></Press>)}
     {!matches.length && <Text style={s.empty}>No hikes match yet. Add a hike, save one from the feed, or loosen your filters.</Text>}
-    <Text style={s.help}>Preview · Lists and rankings reset when the app restarts.</Text>
+    <Text style={s.help}>Your lists and rankings are saved on this device.</Text>
   </ScrollView>;
 }
 const s = StyleSheet.create({

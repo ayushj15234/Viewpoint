@@ -75,6 +75,12 @@ async page => {
     check(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Invalid duration blocked');
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
     await page.getByRole('textbox', { name: 'Length in miles' }).fill('4');
+    if (i === 7) {
+      const date = page.getByLabel('Date hiked', { exact: true });
+      await date.fill('2999-01-01');
+      check(await save.isDisabled(), 'A future date cannot save');
+      await date.fill('2026-03-01');
+    }
     await page.getByRole('textbox', { name: 'Hike notes', exact: true }).fill(`Notes for trail ${i}`);
     if (i === 1) await page.getByRole('button', { name: 'Save', exact: true }).dblclick();
     else await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -90,6 +96,7 @@ async page => {
   await page.getByRole('button', { name: /Test trail 7/ }).click();
   await page.getByText('Your personal score', { exact: true }).waitFor();
   await page.getByText('Notes for trail 7', { exact: true }).waitFor();
+  await page.getByText('Hiked Mar 1, 2026', { exact: true }).filter({ visible: true }).waitFor();
   check(!(await page.getByText('Revealed after seven ranked hikes', { exact: true }).count()), 'Detail unlocked');
   await page.getByRole('button', { name: /Back to/ }).click();
   await page.getByRole('button', { name: /1 hour/, exact: false }).click();
@@ -100,6 +107,29 @@ async page => {
   await page.getByRole('button', { name: 'Rank 1: Test trail 7', exact: true }).click();
   await page.getByRole('button', { name: 'Back to Your rankings', exact: true }).click();
   await page.getByRole('heading', { name: 'Your rankings', exact: true }).waitFor();
+
+  // A refresh keeps the hikes, their order, the date and the saved trail.
+  const ranks = () => page.getByRole('button', { name: /^Rank \d/ }).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')).join());
+  const ranked = await ranks();
+  await page.reload();
+  await page.evaluate(() => { window.confirm = () => true; });
+  await page.getByRole('button', { name: 'Remove Mount Tammany from Next up', exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
+  await page.getByRole('button', { name: 'Rank 1: Test trail 7', exact: true }).waitFor();
+  check(await ranks() === ranked, 'A refresh keeps the ranking');
+  await page.getByRole('button', { name: 'Rank 1: Test trail 7', exact: true }).click();
+  await page.getByText('Hiked Mar 1, 2026', { exact: true }).filter({ visible: true }).waitFor();
+  await page.getByRole('button', { name: 'Back to Your rankings', exact: true }).click();
+
+  // A second tab shows the same hikes, and neither tab overwrites the other's changes.
+  const other = await page.context().newPage();
+  await other.route('https://images.unsplash.com/**', route => route.abort());
+  await other.goto('http://localhost:8095');
+  await other.getByRole('button', { name: 'Save Breakneck Ridge to Next up', exact: true }).click();
+  await other.close();
+  await page.getByRole('tab', { name: 'Feed', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Breakneck Ridge from Next up', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Mount Tammany from Next up', exact: true }).waitFor();
   await page.getByRole('tab', { name: 'Profile', exact: true }).click();
   await page.getByRole('heading', { name: 'Profile', exact: true }).waitFor();
   await page.getByRole('button', { name: /Settings Appearance/ }).click();
@@ -130,5 +160,5 @@ async page => {
   await dialog.waitFor({ state: 'hidden' });
   await feedTabAt('bottom');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, 320px layout, laptop layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, saved after refresh, two tabs, 320px layout, laptop layout', errors };
 }

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Press } from './HikeScreens';
-import { difficultyLabels, Hike, positiveNumber } from './hikes';
+import { DateField } from './DateField';
+import { difficultyLabels, Hike, positiveNumber, today, validDate } from './hikes';
 import { comparisonBounds } from './ranking';
 import { hasHike, NewHike } from './journal';
 import { useWide } from './Navigation';
@@ -20,8 +21,12 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
   const [location, setLocation] = useState('');
   const [duration, setDuration] = useState('');
   const [length, setLength] = useState('');
+  const [initialDate] = useState(() => today());
+  const [hikedOn, setHikedOn] = useState(initialDate);
   const [bounds, setBounds] = useState<{ low: number; high: number } | null>(null);
   const [formError, setFormError] = useState('');
+  // Another browser tab can add a hike mid-comparison, which moves the ranks. Go back to the form and compare again.
+  useEffect(() => setBounds(null), [hikes]);
   function save() {
     if (!canSave) return;
     if (hasHike(hikes, name)) { setFormError('This hike is already ranked. Add a different hike to build your list.'); return; }
@@ -31,7 +36,7 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
   function narrow(next: { low: number; high: number }) {
     if (next.low !== next.high) { setBounds(next); return; }
     setBounds(null);
-    onSave({ name: name.trim(), sentiment, difficulty, notes: notes.trim(), location: location.trim() || undefined, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length) }, next.low);
+    onSave({ name: name.trim(), sentiment, difficulty, notes: notes.trim(), location: location.trim() || undefined, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, next.low);
   }
   function compare(preferNew: boolean) {
     if (!bounds) return;
@@ -39,7 +44,7 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
     narrow(preferNew ? { low: bounds.low, high: mid } : { low: mid + 1, high: bounds.high });
   }
   function close() {
-    if (name !== initialName || notes.trim() || sentiment || difficulty || location.trim() || duration.trim() || length.trim()) {
+    if (name !== initialName || notes.trim() || sentiment || difficulty || location.trim() || duration.trim() || length.trim() || hikedOn !== initialDate) {
       if (Platform.OS === 'web') {
         if (window.confirm('Discard this hike? Your changes haven’t been saved.')) onClose();
         return;
@@ -51,8 +56,9 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
     } else onClose();
   }
   const positive = (value: string) => !value.trim() || positiveNumber(value) !== undefined;
+  const dateError = !hikedOn.trim() ? '' : !validDate(hikedOn) ? 'Enter a full date, or clear it.' : hikedOn.trim() > today() ? 'Choose today or an earlier date.' : '';
   const missing = [!name.trim() && 'a hike name', !sentiment && 'how it went', !difficulty && 'the difficulty'].filter(Boolean);
-  const canSave = Boolean(!missing.length && positive(duration) && positive(length));
+  const canSave = Boolean(!missing.length && positive(duration) && positive(length) && !dateError);
   return (
     <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} presentationStyle={wide ? 'overFullScreen' : 'pageSheet'} transparent={wide} onRequestClose={close}>
       <View style={[s.flex, wide && s.backdrop]}>
@@ -71,6 +77,7 @@ export function LogHikeSheet({ visible, initialName, hikes, onSave, onClose }: {
             <TextInput accessibilityLabel="Hike name" placeholder="e.g. Mount Tammany" placeholderTextColor={colors.muted} value={name} onChangeText={value => { setName(value); setFormError(''); }} maxLength={120} style={s.input} autoCapitalize="words" />{!!formError && <Text accessibilityRole="alert" style={s.fieldError}>{formError}</Text>}
             <Text style={[s.label, { marginTop: 24 }]}>How was the hike?</Text><View style={{ gap: 8 }}>{(['Loved it', 'It was okay', 'Not for me'] as const).map(value => <Press key={value} accessibilityRole="radio" accessibilityState={{ checked: sentiment === value }} onPress={() => setSentiment(value)} style={[s.input, s.option, sentiment === value && { backgroundColor: colors.soft, borderColor: green }]}><Text style={s.link}>{value}</Text>{sentiment === value && <Feather name="check" size={20} color={green} />}</Press>)}</View><Text style={s.subtitle}>Compare with past hikes. Scores unlock after seven ranked hikes.</Text>
             <Rating label="Difficulty" description="How hard did it feel to you?" value={difficulty} onChange={setDifficulty} />
+            <View style={{ marginBottom: 20 }}><Text style={s.label}>Date hiked (optional)</Text><DateField label="Date hiked" value={hikedOn} onChange={setHikedOn} style={s.input} />{!!dateError && <Text accessibilityRole="alert" style={s.fieldError}>{dateError}</Text>}</View>
             {[{ label: 'Location', value: location, change: setLocation, numeric: false }, { label: 'Duration in minutes', value: duration, change: setDuration, numeric: true }, { label: 'Length in miles', value: length, change: setLength, numeric: true }].map(field => <View key={field.label} style={{ marginBottom: 20 }}><Text style={s.label}>{field.label} (optional)</Text><TextInput accessibilityLabel={field.label} value={field.value} onChangeText={field.change} keyboardType={field.numeric ? 'decimal-pad' : 'default'} style={s.input} maxLength={field.numeric ? 8 : 120} />{!positive(field.value) && <Text accessibilityRole="alert" style={s.fieldError}>Enter a number greater than 0.</Text>}</View>)}<Text style={s.label}>Notes <Text style={s.optional}>(optional)</Text></Text>
             <TextInput accessibilityLabel="Hike notes" placeholder="What would you want to remember?" placeholderTextColor={colors.muted} value={notes} onChangeText={setNotes} multiline maxLength={2000} style={[s.input, s.notesInput]} textAlignVertical="top" />
             </>}

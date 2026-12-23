@@ -23,7 +23,7 @@ async function main() {
   await new Promise((resolve, reject) => server.once('error', reject).listen(8095, resolve));
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    const page = await (await browser.newContext()).newPage();
     page.setDefaultTimeout(15000);
     const result = await flow(page);
     console.log(`Browser checks passed: ${result.flows}.`);

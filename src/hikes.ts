@@ -7,6 +7,7 @@ export type Hike = {
   photo?: string;
   durationMinutes?: number;
   lengthMiles?: number;
+  hikedOn?: string; // YYYY-MM-DD, with no time, so it never shifts between time zones
   sentiment?: 'Loved it' | 'It was okay' | 'Not for me';
 };
 
@@ -45,3 +46,20 @@ export function positiveNumber(text: string): number | undefined {
   const number = Number(value.replace(',', '.'));
   return number > 0 ? number : undefined;
 }
+
+// Today on this person's calendar. toISOString would give tomorrow's date on a US evening.
+export function today(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+}
+
+function dateParts(text: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text.trim());
+  if (!match) return undefined;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  // JavaScript turns February 30 into March 2, so check that nothing moved.
+  return year >= 1900 && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+
+export const validDate = (text: string) => dateParts(text) !== undefined;
+export const formatDate = (text: string) => dateParts(text)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) ?? '';

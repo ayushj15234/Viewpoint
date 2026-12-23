@@ -17,9 +17,9 @@ export function RankingsScreen({ hikes, onOpen, onAdd }: { hikes: Hike[]; onOpen
 }
 
 export function ProfileScreen({ hikes, savedCount, onLists, onRankings, onSettings }: { hikes: Hike[]; savedCount: number; onLists: () => void; onRankings: () => void; onSettings: () => void }) {
-  return <ScrollView contentContainerStyle={[page, s.body]}><Text accessibilityRole="header" style={s.title}>Profile</Text><View style={s.identity}><View style={s.avatar}><Feather name="user" size={30} color={colors.green} /></View><View style={s.grow}><Text style={s.emptyTitle}>Your trail journal</Text><Text style={s.help}>Local preview · No account connected</Text></View></View><Text style={s.help}>A home for the hikes you remember and the ones still ahead.</Text>
+  return <ScrollView contentContainerStyle={[page, s.body]}><Text accessibilityRole="header" style={s.title}>Profile</Text><View style={s.identity}><View style={s.avatar}><Feather name="user" size={30} color={colors.green} /></View><View style={s.grow}><Text style={s.emptyTitle}>Your trail journal</Text><Text style={s.help}>Saved on this device · No account connected</Text></View></View><Text style={s.help}>A home for the hikes you remember and the ones still ahead.</Text>
     {[{ title: 'Your lists', detail: `${savedCount} saved for another day`, icon: 'list' as const, action: onLists }, { title: 'Your rankings', detail: `${hikes.length} hikes ranked`, icon: 'bar-chart-2' as const, action: onRankings }, { title: 'Settings', detail: 'Appearance and app information', icon: 'settings' as const, action: onSettings }].map(item => <Press key={item.title} accessibilityRole="button" onPress={item.action} style={s.row}><Feather name={item.icon} size={22} color={colors.green} /><View style={s.grow}><Text style={s.name}>{item.title}</Text><Text style={s.help}>{item.detail}</Text></View><Feather name="chevron-right" size={20} color={colors.muted} /></Press>)}
-    <Text style={s.help}>Your hikes, saved trails, and rankings stay for this session. Accounts and storage come later.</Text>
+    <Text style={s.help}>Your hikes, saved trails, and rankings stay on this device. Accounts come later.</Text>
   </ScrollView>;
 }
 

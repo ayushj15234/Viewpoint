@@ -9,7 +9,7 @@ npm run typecheck
 npm test
 ```
 
-`ranking.cjs` covers scores, comparisons and list filters. `native-text.cjs` catches loose text that would crash on a phone but not in a browser.
+`ranking.cjs` covers scores, comparisons, list filters, dates and reading saved data. `native-text.cjs` catches loose text that would crash on a phone but not in a browser.
 
 ## Browser test
 
@@ -27,4 +27,4 @@ npx expo export --platform web
 npm run test:web
 ```
 
-`current-flows.js` covers the sample feed, missing photos, the log form, comparisons, the seven-hike score unlock, filters, settings, a 320px screen and the laptop layout. Sample photos are blocked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.
+`current-flows.js` covers the sample feed, missing photos, the log form, comparisons, the seven-hike score unlock, filters, settings, saving across a refresh and two tabs, a 320px screen and the laptop layout. Sample photos are blocked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.

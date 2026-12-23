@@ -1,3 +1,4 @@
+import 'expo-sqlite/localStorage/install'; // Gives phones the localStorage API that browsers already have.
 import { registerRootComponent } from 'expo';
 
 import App from './App';

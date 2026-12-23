@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 
 import { friendReviews, Hike, FriendReview } from './src/hikes';
 import { NewHike, useJournal } from './src/journal';
@@ -14,7 +14,7 @@ import { RankingsScreen, ProfileScreen } from './src/PersonalScreens';
 import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
 
 export default function App() {
-  const { hikes, saved, addHike, toggleSaved } = useJournal();
+  const { hikes, saved, problem, addHike, toggleSaved } = useJournal();
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
   const [selectedHike, setSelectedHike] = useState<Hike | FriendReview | null>(null);
@@ -44,6 +44,7 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={s.safe}>
         <StatusBar style="dark" />
+        {problem && <Text accessibilityRole="alert" style={s.problem}>{problem === 'unsaved' ? 'Your changes can’t be saved right now and will be lost when you leave. Check that site data is allowed and there is free space.' : 'Some saved hikes couldn’t be read, so they aren’t shown. The original data is still on this device.'}</Text>}
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings} />}
           <View style={s.flex}>
@@ -67,6 +68,7 @@ export default function App() {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.cream },
   flex: { flex: 1 },
+  problem: { paddingHorizontal: 24, paddingVertical: 12, fontSize: 15, lineHeight: 21, color: colors.error, backgroundColor: colors.white },
   row: { flex: 1, flexDirection: 'row' },
   hidden: { display: 'none' },
   wideScreen: { paddingTop: 16 },
