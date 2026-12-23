@@ -42,7 +42,7 @@ assert.deepEqual([0, 1, 2].map(rank => insertHike([hike('a'), hike('b')], hike('
 assert.ok(findHike([hike('a')], { name: ' trail A ' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail B' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail a', location: 'Maine' }), 'same name in another place is another hike');
-const { readTrails } = require('../src/geoapify.ts');
+const { readTrails } = require('../../backend/geoapify.ts');
 const place = (name, result_type, category, county, state, country_code = 'us', country = 'United States') => ({ name, result_type, category, county, state, country_code, country });
 const found = (query, ...places) => readTrails(query, places).map(trail => `${trail.name}, ${trail.location}`);
 assert.deepEqual(found('angels landing', place('Angels Landing Trail', 'street', undefined, 'Clark County', 'Nevada'), place('Angels Landing Way', 'street', undefined, 'Duval County', 'Florida'), place('Angels Landing', 'amenity', 'natural.mountain.peak', 'Washington County', 'Utah')),

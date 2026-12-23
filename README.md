@@ -2,12 +2,20 @@
 
 Viewpoint is a mobile app built with React Native and Expo.
 
+## Folders
+
+- `frontend/`: the Expo app for phones and the web, with its tests
+- `backend/`: the code that runs on the server
+- `api/`: a one-line link to `backend/`, because Vercel only looks for server code there
+- `vercel.json`: tells Vercel how to build the site from `frontend/`
+
 ## Get started
 
 1. Install [Node.js](https://nodejs.org/) if it is not already installed.
-2. In this folder, install the project dependencies:
+2. Install the project dependencies in `frontend/`:
 
    ```bash
+   cd frontend
    npm install
    ```
 
@@ -21,6 +29,6 @@ Viewpoint is a mobile app built with React Native and Expo.
 
 ## Hike search
 
-The search runs in `api/hikes.ts` on Vercel and needs a free [Geoapify](https://www.geoapify.com/) key. Set it in Vercel as `GEOAPIFY_API_KEY` for Production and Preview. Never put the key in this repository. It lists hikes while you type, with the chosen state first. Naming the state matters: Geoapify lists towns before lakes and peaks. On localhost, the app uses the live site's search.
+The search runs in `backend/hikes.ts` on Vercel and needs a free [Geoapify](https://www.geoapify.com/) key. Set it in Vercel as `GEOAPIFY_API_KEY` for Production and Preview. Never put the key in this repository. It lists hikes while you type, with the chosen state first. Naming the state matters: Geoapify lists towns before lakes and peaks. On localhost, the app uses the live site's search.
 
-Edit `App.tsx` to start building the app. The existing `LICENSE` file is unchanged.
+Edit `frontend/App.tsx` to start building the app. The existing `LICENSE` file is unchanged.

@@ -1,6 +1,6 @@
 # Tests
 
-GitHub runs all of these on every push (see `.github/workflows/checks.yml`). On Windows PowerShell, use `npm.cmd` and `npx.cmd`.
+GitHub runs all of these on every push (see `.github/workflows/checks.yml`). On Windows PowerShell, use `npm.cmd` and `npx.cmd`. Run the commands below in `frontend/`.
 
 ## Quick checks
 

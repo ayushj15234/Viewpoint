@@ -1,4 +1,4 @@
-import { inState, matchesQuery, Trail } from './hikeSearch';
+import { inState, matchesQuery, Trail } from '../frontend/src/hikeSearch';
 
 const hikeable = /(^|;)(natural|national_park|leisure\.park|beach|tourism\.attraction\.viewpoint)/;
 // Geoapify files trails under streets, and leaves some ridges, lakes and trailheads without a category. Their names tell them apart.

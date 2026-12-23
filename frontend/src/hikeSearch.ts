@@ -33,7 +33,7 @@ export function matchesQuery(query: string, { name, location }: Trail): boolean 
   return typed.every(word => all.some(part => part.startsWith(word))) && typed.some(word => named.some(part => part.startsWith(word)));
 }
 
-// The search runs in api/hikes.ts on Vercel. Phones and localhost have no server of their own, so they use the live site's.
+// The search runs in backend/hikes.ts on Vercel. Phones and localhost have no server of their own, so they use the live site's.
 const LIVE_SITE = 'https://viewpoint-kohl.vercel.app';
 function searchUrl() {
   const page = typeof window === 'undefined' ? undefined : window.location;
