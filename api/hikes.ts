@@ -1,4 +1,5 @@
 import { readTrails } from '../src/geoapify';
+import { findState } from '../src/hikeSearch';
 
 // Runs on Vercel's server, so the Geoapify key never reaches the browser. The key is set in Vercel, not in this repository.
 async function ask(endpoint: 'autocomplete' | 'search', text: string, apiKey: string): Promise<any[]> {
@@ -11,12 +12,19 @@ async function ask(endpoint: 'autocomplete' | 'search', text: string, apiKey: st
 const answer = (body: object, status: number, cache = 'no-store') => Response.json(body, { status, headers: { 'Cache-Control': cache, 'Access-Control-Allow-Origin': '*' } });
 
 export async function GET(request: Request) {
-  const text = (new URL(request.url).searchParams.get('q') ?? '').trim();
+  const params = new URL(request.url).searchParams;
+  const text = (params.get('q') ?? '').trim();
+  const state = findState(params.get('state') ?? '');
   const apiKey = process.env.GEOAPIFY_API_KEY?.trim();
   if (text.length < 3 || text.length > 120) return answer({ error: 'Search for 3 to 120 letters.' }, 400);
   if (!apiKey) return answer({ error: 'GEOAPIFY_API_KEY is not set in Vercel.' }, 503);
   // Autocomplete handles half-typed names, and search is better at whole ones. Either alone misses well-known hikes.
-  const results = await Promise.allSettled([ask('autocomplete', text, apiKey), ask('search', text, apiKey)]);
+  // A lone last letter, as in "snow l", makes Geoapify find nothing, so it is only used to filter the answer.
+  const asked = text.replace(/(\S{3,})\s+[a-z]$/i, '$1');
+  // Geoapify lists towns before lakes and peaks, so naming the state is what finds places like Snow Lake.
+  const results = await Promise.allSettled(state
+    ? [ask('autocomplete', `${asked}, ${state}`, apiKey), ask('autocomplete', asked, apiKey)]
+    : [ask('autocomplete', asked, apiKey), ask('search', text, apiKey)]);
   const places = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
   if (results.every(result => result.status === 'rejected')) {
     // Only the status number is passed on. A network error's text could include the address, which holds the key.
@@ -25,5 +33,5 @@ export async function GET(request: Request) {
   }
   // Vercel keeps full answers for a day, so popular hikes don't use up the free daily limit.
   const complete = results.every(result => result.status === 'fulfilled');
-  return answer({ trails: readTrails(text, places) }, 200, complete ? 'public, s-maxage=86400' : 'no-store');
+  return answer({ trails: readTrails(text, places, state) }, 200, complete ? 'public, s-maxage=86400' : 'no-store');
 }

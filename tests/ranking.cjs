@@ -48,6 +48,15 @@ const found = (query, ...places) => readTrails(query, places).map(trail => `${tr
 assert.deepEqual(found('angels landing', place('Angels Landing Trail', 'street', undefined, 'Clark County', 'Nevada'), place('Angels Landing Way', 'street', undefined, 'Duval County', 'Florida'), place('Angels Landing', 'amenity', 'natural.mountain.peak', 'Washington County', 'Utah')),
   ['Angels Landing, Washington County, Utah', 'Angels Landing Trail, Clark County, Nevada']);
 assert.deepEqual(found('mailbox', place('Mailbox Peak', 'amenity', 'natural.mountain.peak', 'King', 'Washington'), place('Mailbox Peak', 'amenity', 'natural.mountain.peak', 'King County', 'Washington'), place('Mailbox Peak Trail Parking Lot', 'amenity', 'parking.cars', 'King County', 'Washington'), place('Mailbox Peak Parking lot', 'street', undefined, 'King County', 'Washington')), ['Mailbox Peak, King, Washington']);
+// Snow Lake: the chosen state comes first, and typing the state works too.
+const { findState, usualState, matchesQuery } = require('../src/hikeSearch.ts');
+const snowLakes = [place('Snow Lake', 'city', 'populated_place', 'Desha County', 'Arkansas'), place('Snow Lake', 'amenity', 'natural.water', 'Elko County', 'Nevada'), place('Snow Lake', 'amenity', undefined, 'King County', 'Washington')];
+assert.deepEqual(readTrails('snow l', snowLakes, 'Washington').map(trail => trail.location), ['King County, Washington', 'Elko County, Nevada']);
+assert.deepEqual(readTrails('snow lake washington', snowLakes).map(trail => trail.location), ['King County, Washington']);
+assert.deepEqual(found('hidden lake lookout', place('Hidden Lake Lookout', 'amenity', 'accommodation.hut', 'Skagit County', 'Washington'), place('Lake Stevens School District', 'amenity', undefined, 'Snohomish County', 'Washington')), ['Hidden Lake Lookout, Skagit County, Washington']);
+assert.ok(matchesQuery('mt si', { name: 'Mount Si' }) && matchesQuery('ebeys', { name: "Ebey's Landing" }) && !matchesQuery('washington', { name: 'Mount Si', location: 'King County, Washington' }));
+assert.deepEqual([findState(' wa '), findState('new york'), findState('wash')], ['Washington', 'New York', undefined]);
+assert.equal(usualState([{ location: 'Utah' }, { location: 'King County, Washington' }, { location: 'Chelan County, Washington' }, {}]), 'Washington');
 assert.deepEqual(found('dipsea', place('Dipsea Trail', 'street', undefined, 'Marin County', 'California'), place('Steep Ravine Trail', 'street', undefined, 'Marin County', 'California'), place('Diesel', 'amenity', 'catering.bar', 'King County', 'Washington')), ['Dipsea Trail, Marin County, California']);
 assert.deepEqual(found('dipsee', place('Dipsea Trail', 'street', undefined, 'Marin County', 'California')), ['Dipsea Trail, Marin County, California'], 'a typo still finds the trail');
 assert.deepEqual(found('half dome', place('Half Dome', 'amenity', 'natural.mountain.peak', undefined, 'British Columbia', 'ca', 'Canada')), ['Half Dome, British Columbia, Canada']);

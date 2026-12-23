@@ -86,6 +86,15 @@ async page => {
   searchDown = false;
   await dialog.getByRole('button', { name: 'Try again', exact: true }).click();
   await dialog.getByRole('button', { name: 'Broken, Ulster, New York', exact: true }).waitFor();
+  // Suggestions from an earlier answer show at once, before the search replies.
+  await dialog.getByRole('textbox', { name: 'State, optional', exact: true }).fill('ny');
+  await dialog.getByText('Shown first', { exact: true }).waitFor();
+  await search.fill('misty');
+  await dialog.getByRole('button', { name: 'Misty, Ulster, New York', exact: true }).waitFor();
+  searchDown = true;
+  await search.fill('mist');
+  check(await dialog.getByRole('button', { name: 'Misty, Ulster, New York', exact: true }).isVisible(), 'Known hikes show at once while typing');
+  searchDown = false;
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
 

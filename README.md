@@ -21,6 +21,6 @@ Viewpoint is a mobile app built with React Native and Expo.
 
 ## Hike search
 
-The search runs in `api/hikes.ts` on Vercel and needs a free [Geoapify](https://www.geoapify.com/) key. Set it in Vercel as `GEOAPIFY_API_KEY` for Production and Preview. Never put the key in this repository. On localhost, the app uses the live site's search.
+The search runs in `api/hikes.ts` on Vercel and needs a free [Geoapify](https://www.geoapify.com/) key. Set it in Vercel as `GEOAPIFY_API_KEY` for Production and Preview. Never put the key in this repository. It lists hikes while you type, with the chosen state first. Naming the state matters: Geoapify lists towns before lakes and peaks. On localhost, the app uses the live site's search.
 
 Edit `App.tsx` to start building the app. The existing `LICENSE` file is unchanged.
