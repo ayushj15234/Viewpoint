@@ -42,14 +42,16 @@ assert.deepEqual([0, 1, 2].map(rank => insertHike([hike('a'), hike('b')], hike('
 assert.ok(findHike([hike('a')], { name: ' trail A ' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail B' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail a', location: 'Maine' }), 'same name in another place is another hike');
-const { readTrails } = require('../src/photon.ts');
-const place = (name, osm_key, osm_value, county, state, countrycode = 'US', country = 'United States') => ({ properties: { name, osm_key, osm_value, county, state, countrycode, country } });
-assert.deepEqual(readTrails({ features: [
-  place('Dipsea Trail', 'highway', 'path', 'Marin', 'California'), place('Dipsea Trail', 'highway', 'steps', 'Marin', 'California'),
-  place('Angels Landing Lane', 'highway', 'residential', 'Montgomery', 'Texas'), place('All Angels', 'amenity', 'place_of_worship', 'Lancashire', 'England', 'GB'),
-  place('Half Dome', 'natural', 'peak', undefined, 'British Columbia', 'CA', 'Canada'), place(undefined, 'highway', 'path'),
-] }), [{ name: 'Dipsea Trail', location: 'Marin, California' }, { name: 'Half Dome', location: 'British Columbia, Canada' }]);
-assert.deepEqual(readTrails({}), []);
+const { readTrails } = require('../src/geoapify.ts');
+const place = (name, result_type, category, county, state, country_code = 'us', country = 'United States') => ({ name, result_type, category, county, state, country_code, country });
+const found = (query, ...places) => readTrails(query, places).map(trail => `${trail.name}, ${trail.location}`);
+assert.deepEqual(found('angels landing', place('Angels Landing Trail', 'street', undefined, 'Clark County', 'Nevada'), place('Angels Landing Way', 'street', undefined, 'Duval County', 'Florida'), place('Angels Landing', 'amenity', 'natural.mountain.peak', 'Washington County', 'Utah')),
+  ['Angels Landing, Washington County, Utah', 'Angels Landing Trail, Clark County, Nevada']);
+assert.deepEqual(found('mailbox', place('Mailbox Peak', 'amenity', 'natural.mountain.peak', 'King', 'Washington'), place('Mailbox Peak', 'amenity', 'natural.mountain.peak', 'King County', 'Washington'), place('Mailbox Peak Trail Parking Lot', 'amenity', 'parking.cars', 'King County', 'Washington'), place('Mailbox Peak Parking lot', 'street', undefined, 'King County', 'Washington')), ['Mailbox Peak, King, Washington']);
+assert.deepEqual(found('dipsea', place('Dipsea Trail', 'street', undefined, 'Marin County', 'California'), place('Steep Ravine Trail', 'street', undefined, 'Marin County', 'California'), place('Diesel', 'amenity', 'catering.bar', 'King County', 'Washington')), ['Dipsea Trail, Marin County, California']);
+assert.deepEqual(found('dipsee', place('Dipsea Trail', 'street', undefined, 'Marin County', 'California')), ['Dipsea Trail, Marin County, California'], 'a typo still finds the trail');
+assert.deepEqual(found('half dome', place('Half Dome', 'amenity', 'natural.mountain.peak', undefined, 'British Columbia', 'ca', 'Canada')), ['Half Dome, British Columbia, Canada']);
+assert.deepEqual(found('precipice', place('Precipice Trail', 'amenity', undefined, 'Hancock County', 'Maine')), ['Precipice Trail, Hancock County, Maine']);
 assert.deepEqual(toggle(toggle(['x'], 'y'), 'x'), ['y']);
 const { validDate, formatDate, today } = require('../src/hikes.ts');
 for (const text of ['2026-12-23', '2024-02-29', '1900-01-01']) assert.ok(validDate(text), text);

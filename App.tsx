@@ -6,7 +6,7 @@ import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { friendReviews, Hike, FriendReview } from './src/hikes';
 import { NewHike, useJournal } from './src/journal';
 import { LogHikeSheet } from './src/LogHikeSheet';
-import { Trail } from './src/photon';
+import { Trail } from './src/hikeSearch';
 import { YourLists } from './src/YourLists';
 import { personalScore } from './src/ranking';
 import { colors, HikeDetails } from './src/HikeScreens';

@@ -19,4 +19,8 @@ Viewpoint is a mobile app built with React Native and Expo.
 
 4. Install **Expo Go** on your phone and scan the QR code shown in the terminal. Your phone and computer should be on the same Wi-Fi network.
 
+## Hike search
+
+The search runs in `api/hikes.ts` on Vercel and needs a free [Geoapify](https://www.geoapify.com/) key. Set it in Vercel as `GEOAPIFY_API_KEY` for Production and Preview. Never put the key in this repository. On localhost, the app uses the live site's search.
+
 Edit `App.tsx` to start building the app. The existing `LICENSE` file is unchanged.

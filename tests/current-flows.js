@@ -5,15 +5,15 @@ async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   // Sample photos come from another website. Blocking them keeps runs repeatable and checks the fallback.
   await page.route('https://images.unsplash.com/**', route => route.abort());
-  // The hike search is another service too. This answers like Photon, with a repeat and a street that should be hidden.
+  // The hike search runs on the live site's server. This stands in for it.
   let searches = 0;
   let searchDown = false;
-  await page.route('https://photon.komoot.io/**', route => {
+  await page.route('**/api/hikes?*', route => {
     searches++;
     if (searchDown) return route.fulfill({ status: 503, body: 'busy' });
     const query = new URL(route.request().url()).searchParams.get('q');
-    const place = (osm_key, osm_value, county) => ({ properties: { name: query.replace(/\b[a-z]/g, letter => letter.toUpperCase()), osm_key, osm_value, county, state: 'New York', countrycode: 'US' } });
-    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { features: query.startsWith('nothing') ? [] : [place('natural', 'peak', 'Ulster'), place('natural', 'peak', 'Ulster'), place('highway', 'residential', 'Kings')] } });
+    const trail = { name: query.replace(/\b[a-z]/g, letter => letter.toUpperCase()), location: 'Ulster, New York' };
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { trails: query.startsWith('nothing') ? [] : [trail] } });
   });
   await page.goto('http://localhost:8095');
   await page.getByText('Photo unavailable', { exact: true }).first().waitFor();

@@ -9,7 +9,7 @@ import { comparisonBounds, personalScore } from './ranking';
 import { findHike, NewHike } from './journal';
 import { useWide } from './Navigation';
 import { TrailSearch } from './TrailSearch';
-import { Trail } from './photon';
+import { Trail } from './hikeSearch';
 
 const green = colors.green;
 type Detail = 'date' | 'size' | 'notes';

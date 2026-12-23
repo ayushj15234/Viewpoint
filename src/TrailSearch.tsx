@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { colors, Press } from './HikeScreens';
 import { Hike } from './hikes';
 import { findHike } from './journal';
-import { MIN_QUERY, searchTrails, Trail } from './photon';
+import { MIN_QUERY, searchTrails, Trail } from './hikeSearch';
 
 type Results = { query: string; trails?: Trail[]; failed?: boolean };
 
@@ -49,7 +49,10 @@ export function TrailSearch({ query, onQuery, hikes, onPick }: { query: string; 
     {ready && (alreadyAdded ? <Text style={s.help}>“{alreadyAdded.name}” is already ranked #{hikes.indexOf(alreadyAdded) + 1}.</Text> : <Press accessibilityRole="button" accessibilityLabel={`Add ${text} myself`} onPress={() => onPick({ name: text })} style={[s.row, s.last]}>
       <Feather name="plus" size={20} color={colors.green} /><View style={s.grow}><Text style={[s.name, s.add]}>Add “{text}” myself</Text><Text style={s.rowHelp}>For hikes the search can’t find</Text></View>
     </Press>)}
-    <Press accessibilityRole="link" onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={s.credit}><Text style={s.creditText}>Places © OpenStreetMap contributors</Text></Press>
+    <View style={s.credits}>
+      <Press accessibilityRole="link" onPress={() => Linking.openURL('https://www.geoapify.com/')} style={s.credit}><Text style={s.creditText}>Powered by Geoapify</Text></Press>
+      <Press accessibilityRole="link" onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={s.credit}><Text style={s.creditText}>© OpenStreetMap contributors</Text></Press>
+    </View>
   </View>;
 }
 
@@ -65,5 +68,5 @@ const s = StyleSheet.create({
   last: { borderBottomWidth: 0 }, grow: { flex: 1 },
   name: { fontSize: 17, fontWeight: '600', color: colors.ink }, add: { color: colors.green },
   rowHelp: { fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 },
-  credit: { minHeight: 48, justifyContent: 'center', marginTop: 8 }, creditText: { fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
+  credits: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 8 }, credit: { minHeight: 48, justifyContent: 'center' }, creditText: { fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
 });
