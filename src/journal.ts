@@ -5,7 +5,9 @@ export type NewHike = Omit<Hike, 'id'>;
 export type Journal = { hikes: Hike[]; saved: string[] };
 export type StorageProblem = 'unsaved' | 'unreadable';
 
-export const hasHike = (hikes: Hike[], name: string) => hikes.some(hike => hike.name.toLowerCase() === name.trim().toLowerCase());
+// The same name in two known places is two hikes, such as Sugarloaf Mountain in Maryland and in Maine.
+export const findHike = (hikes: Hike[], { name, location }: { name: string; location?: string }) => hikes.find(hike =>
+  hike.name.toLowerCase() === name.trim().toLowerCase() && (!hike.location || !location || hike.location.toLowerCase() === location.toLowerCase()));
 // The order of the list is the ranking, so adding a hike means placing it at its rank.
 export const insertHike = (hikes: Hike[], hike: Hike, rank: number) => [...hikes.slice(0, rank), hike, ...hikes.slice(rank)];
 export const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];

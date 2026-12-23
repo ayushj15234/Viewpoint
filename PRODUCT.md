@@ -22,7 +22,7 @@ Native iOS and Android app, developed with Expo and tested using Expo Go.
 ## Capabilities and Constraints
 Start small. Main navigation: Feed, Your lists, a central log action, Rankings, and Profile. User accounts and an online database are planned but not built. Users will share their location, which must stay confidential. It will be used to rate the hikes they actually went on more accurately, and later to suggest hikes. Recommendations should eventually reflect liked hikes. Location and recommendations are not connected yet. The trail data source is still undecided.
 
-Rating system (decided): Pick Loved it / It was okay / Not for me, compare against your own hikes, and get a 1–10 score. Difficulty is the user's own judgment and only lowers the score of a hike they did not enjoy.
+Rating system (decided): Pick Loved it / It was okay / Not for me, compare against your own hikes, and get a 0–10 score. Difficulty is the user's own judgment and only lowers the score of a hike they did not enjoy.
 
 ## Brand Commitments
 Viewpoint. Minimal mountain logo from an existing online icon source. A polished native interface; avoid generic AI-generated styling. Evergreen (dark green) with cream or white is the confirmed palette.

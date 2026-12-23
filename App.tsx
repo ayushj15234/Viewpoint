@@ -6,6 +6,7 @@ import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { friendReviews, Hike, FriendReview } from './src/hikes';
 import { NewHike, useJournal } from './src/journal';
 import { LogHikeSheet } from './src/LogHikeSheet';
+import { Trail } from './src/photon';
 import { YourLists } from './src/YourLists';
 import { personalScore } from './src/ranking';
 import { colors, HikeDetails } from './src/HikeScreens';
@@ -18,7 +19,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
   const [selectedHike, setSelectedHike] = useState<Hike | FriendReview | null>(null);
-  const [log, setLog] = useState({ id: 0, open: false, name: '' });
+  const [log, setLog] = useState<{ id: number; open: boolean; trail?: Trail }>({ id: 0, open: false });
   const savedAt = useRef(0);
   const wide = useWide();
   useEffect(() => {
@@ -26,7 +27,7 @@ export default function App() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { setSelectedHike(null); setSettings(false); return true; });
     return () => subscription.remove();
   }, [selectedHike, settings]);
-  const openLog = (name = '') => setLog(current => ({ id: current.id + 1, open: true, name }));
+  const openLog = (trail?: Trail) => setLog(current => ({ id: current.id + 1, open: true, trail }));
   function saveHike(hike: NewHike, rank: number) {
     addHike(hike, rank);
     savedAt.current = Date.now();
@@ -48,7 +49,7 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings} />}
           <View style={s.flex}>
-            {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={openLog} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
@@ -59,7 +60,7 @@ export default function App() {
             </View>
           </View>
         </View>
-        <LogHikeSheet key={log.id} visible={log.open} initialName={log.name} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
+        <LogHikeSheet key={log.id} visible={log.open} initialTrail={log.trail} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

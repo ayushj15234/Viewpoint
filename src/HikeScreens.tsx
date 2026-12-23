@@ -8,6 +8,15 @@ export const colors = {
   line: '#D6DCCE', soft: '#E9EEDF', fill: '#EEF0E9', white: '#FFFFFF', error: '#A3362A',
 };
 
+// Green, yellow and red for the three ratings. The dark shade is readable on the soft one and on cream.
+export const ratingColors = {
+  'Loved it': { dark: '#236B49', soft: '#DDEFE3' }, 'It was okay': { dark: '#7A5000', soft: '#F8E9BF' }, 'Not for me': { dark: '#A3362A', soft: '#F6DAD4' },
+} as const;
+
+export function ScorePill({ score, sentiment = 'It was okay' }: { score: number; sentiment?: Hike['sentiment'] }) {
+  return <View style={[s.pill, { backgroundColor: ratingColors[sentiment].soft }]}><Text style={[s.pillText, { color: ratingColors[sentiment].dark }]}>{score.toFixed(1)}</Text></View>;
+}
+
 // Keeps pages at a readable width on laptops. Phones are narrower than this, so nothing changes there.
 export const page = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
 
@@ -30,7 +39,7 @@ export function TrailPhoto({ uri, large = false }: { uri: string; large?: boolea
 
 export function ReviewRatings({ hike }: { hike: FriendReview }) {
   return <View style={s.ratings}>
-    <Text style={s.rating}><Text style={s.score}>{hike.score.toFixed(1)}</Text> · {hike.sentiment}</Text>
+    <View style={s.scored}><ScorePill score={hike.score} sentiment={hike.sentiment} /><Text style={s.rating}>{hike.sentiment}</Text></View>
     <Text style={s.rating}><Text style={s.score}>{difficultyLabels[hike.difficulty - 1]}</Text> difficulty</Text>
   </View>;
 }
@@ -61,7 +70,7 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string, location?: string) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
@@ -78,14 +87,14 @@ export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 
         <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : 'Your review'}</Text>
         <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : 'Your score comes from comparisons within your list.'}</Text>
         <View style={s.detailRatings}>
-          {sample ? <View style={s.ratingColumn}><Text style={s.detailScore}>{hike.score.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text><Text style={s.ratingLabel}>{hike.author.split(' ')[0]}’s score</Text><Text style={s.ratingMeaning}>{hike.sentiment}</Text></View> : <View style={s.ratingColumn}>{personalScore === undefined ? <Feather name="lock" size={26} color={colors.green} /> : <Text style={s.detailScore}>{personalScore.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text>}<Text style={s.ratingLabel}>Your personal score</Text><Text style={s.ratingMeaning}>{personalScore === undefined ? 'Revealed after seven ranked hikes' : 'Relative to your other hikes'}</Text></View>}
+          {sample ? <View style={s.ratingColumn}><Text style={[s.detailScore, hike.sentiment && { color: ratingColors[hike.sentiment].dark }]}>{hike.score.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text><Text style={s.ratingLabel}>{hike.author.split(' ')[0]}’s score</Text><Text style={s.ratingMeaning}>{hike.sentiment}</Text></View> : <View style={s.ratingColumn}>{personalScore === undefined ? <Feather name="lock" size={26} color={colors.green} /> : <Text style={[s.detailScore, hike.sentiment && { color: ratingColors[hike.sentiment].dark }]}>{personalScore.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text>}<Text style={s.ratingLabel}>Your personal score</Text><Text style={s.ratingMeaning}>{personalScore === undefined ? 'Revealed after seven ranked hikes' : hike.sentiment}</Text></View>}
           <View style={s.ratingColumn}><Text style={s.detailScore}>{difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.ratingLabel}>Difficulty</Text><Text style={s.ratingMeaning}>{sample ? 'How hard it felt to them' : 'How hard it felt to you'}</Text></View>
         </View>
         <Text accessibilityRole="header" style={s.sectionTitle}>Notes</Text>
         <Text style={s.detailNotes}>{hike.notes || 'No notes added to this hike.'}</Text>
       </View>
       {sample && <>
-        <Press onPress={() => onLog(hike.name)} accessibilityRole="button" accessibilityLabel="Log this hike" style={s.logButton}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log this hike</Text></Press>
+        <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log this hike" style={s.logButton}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log this hike</Text></Press>
         <Text style={s.logHelp}>Been here? Add your own ratings and notes.</Text>
       </>}
     </ScrollView>
@@ -93,6 +102,7 @@ export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 
 }
 
 const s = StyleSheet.create({
+  pill: { minWidth: 52, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center' }, pillText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }, scored: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   feed: { paddingHorizontal: 24, paddingBottom: 24 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 18 },
   previewText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
@@ -105,7 +115,7 @@ const s = StyleSheet.create({
   trailHeading: { flexDirection: 'row', gap: 12, alignItems: 'center' }, trailCopy: { flex: 1 },
   trailName: { fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.3, color: colors.ink },
   location: { fontSize: 14, color: colors.muted, marginTop: 4 },
-  ratings: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8, marginTop: 15 },
+  ratings: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 20, rowGap: 8, marginTop: 15 },
   rating: { fontSize: 14, color: colors.muted }, score: { color: colors.green, fontWeight: '700', fontVariant: ['tabular-nums'] },
   reviewText: { color: colors.ink, fontSize: 16, lineHeight: 25, marginTop: 13, marginBottom: 16 },
   photo: { height: 185, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.soft }, largePhoto: { height: 240 },

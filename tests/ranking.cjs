@@ -10,10 +10,10 @@ assert.equal(personalScore('0', ranked), 10);
 assert.equal(personalScore('6', ranked), 7);
 assert.equal(personalScore('3', ranked), 8.5);
 assert.equal(personalScore('unknown', ranked), undefined);
-// Bands: loved 7-10, okay 4-6.9, not for me 1-3.9. A very hard hike you loved is not docked; one you disliked is.
+// Bands: loved 7-10, okay 4.5-6.9, not for me 0-4.4. A very hard hike you loved is not docked; one you disliked is.
 const mixed = [hike('a', 'Loved it', 5), hike('b'), hike('c', 'It was okay'), hike('d', 'It was okay'), hike('e', 'Not for me', 5), hike('f', 'Not for me'), hike('g', 'Not for me')];
 const scores = personalScores(mixed);
-assert.deepEqual(mixed.map(h => scores.get(h.id)), [10, 7, 6.9, 4, 3.1, 2.5, 1]);
+assert.deepEqual(mixed.map(h => scores.get(h.id)), [10, 7, 6.9, 4.5, 3.6, 2.2, 0]);
 for (let i = 1; i < mixed.length; i++) assert.ok(scores.get(mixed[i].id) <= scores.get(mixed[i - 1].id), 'scores follow list order');
 assert.deepEqual(comparisonBounds([], 'Loved it'), { low: 0, high: 0 });
 const tiers = [hike(0), hike(1), hike(2, 'It was okay'), hike(3, 'Not for me')];
@@ -37,10 +37,19 @@ assert.equal(filterHikes([{ ...hike(0), lengthMiles: undefined }], filters).leng
 const { positiveNumber } = require('../src/hikes.ts');
 for (const [text, value] of [['3.5', 3.5], ['3,5', 3.5], [' 5 ', 5], ['.5', 0.5], ['120', 120]]) assert.equal(positiveNumber(text), value);
 for (const text of ['', '0', '-1', '1,000', '1e3', '0x10', 'abc', '3.5.1']) assert.equal(positiveNumber(text), undefined, text);
-const { hasHike, insertHike, toggle } = require('../src/journal.ts');
+const { findHike, insertHike, toggle } = require('../src/journal.ts');
 assert.deepEqual([0, 1, 2].map(rank => insertHike([hike('a'), hike('b')], hike('new'), rank).map(h => h.id).join()), ['new,a,b', 'a,new,b', 'a,b,new']);
-assert.ok(hasHike([hike('a')], ' trail A '));
-assert.ok(!hasHike([hike('a')], 'Trail B'));
+assert.ok(findHike([hike('a')], { name: ' trail A ' }));
+assert.ok(!findHike([hike('a')], { name: 'Trail B' }));
+assert.ok(!findHike([hike('a')], { name: 'Trail a', location: 'Maine' }), 'same name in another place is another hike');
+const { readTrails } = require('../src/photon.ts');
+const place = (name, osm_key, osm_value, county, state, countrycode = 'US', country = 'United States') => ({ properties: { name, osm_key, osm_value, county, state, countrycode, country } });
+assert.deepEqual(readTrails({ features: [
+  place('Dipsea Trail', 'highway', 'path', 'Marin', 'California'), place('Dipsea Trail', 'highway', 'steps', 'Marin', 'California'),
+  place('Angels Landing Lane', 'highway', 'residential', 'Montgomery', 'Texas'), place('All Angels', 'amenity', 'place_of_worship', 'Lancashire', 'England', 'GB'),
+  place('Half Dome', 'natural', 'peak', undefined, 'British Columbia', 'CA', 'Canada'), place(undefined, 'highway', 'path'),
+] }), [{ name: 'Dipsea Trail', location: 'Marin, California' }, { name: 'Half Dome', location: 'British Columbia, Canada' }]);
+assert.deepEqual(readTrails({}), []);
 assert.deepEqual(toggle(toggle(['x'], 'y'), 'x'), ['y']);
 const { validDate, formatDate, today } = require('../src/hikes.ts');
 for (const text of ['2026-12-23', '2024-02-29', '1900-01-01']) assert.ok(validDate(text), text);
@@ -54,4 +63,4 @@ assert.deepEqual(parseJournal(null), { hikes: [], saved: [], complete: true });
 for (const text of ['', '{oops', 'null', '[]', '{"version":2,"hikes":[],"saved":[]}', '{"version":1,"hikes":{}}']) assert.equal(parseJournal(text).complete, false, text);
 const damaged = JSON.stringify({ version: 1, hikes: [hike('a'), null, { ...hike('b'), difficulty: 9 }, { ...hike('c'), hikedOn: 'soon' }], saved: ['x', 3] });
 assert.deepEqual(parseJournal(damaged), { hikes: [hike('a')], saved: ['x'], complete: false });
-console.log('Ranking, seven-hike unlock, insertion boundaries, number entry, dates, saved data, and combined filters passed.');
+console.log('Ranking, seven-hike unlock, insertion boundaries, number entry, dates, saved data, trail search results, and combined filters passed.');

@@ -8,8 +8,8 @@ export function comparisonBounds(hikes: Hike[], sentiment: Hike['sentiment']) {
   return { low: first === -1 ? hikes.length : first, high: last === -1 ? hikes.length : last };
 }
 
-// Each sentiment owns a band of the 1-10 scale, so a loved hike never scores below an okay one.
-const bands = { 'Loved it': [7, 10], 'It was okay': [4, 6.9], 'Not for me': [1, 3.9] } as const;
+// Each sentiment owns a band of the 0-10 scale, so a loved hike never scores below an okay one.
+const bands = { 'Loved it': [7, 10], 'It was okay': [4.5, 6.9], 'Not for me': [0, 4.4] } as const;
 // Only a hike the user disliked loses points for feeling hard; a hard hike they loved keeps its score.
 const difficultyDock = (hike: Hike) => hike.sentiment === 'Not for me' ? Math.max(0, hike.difficulty - 3) * 0.4 : 0;
 
@@ -24,7 +24,7 @@ export function personalScores(ranked: Hike[]): Map<string, number> {
     const position = group.indexOf(hike);
     const raw = group.length > 1 ? max - (max - min) * position / (group.length - 1) : max;
     // Never above a higher-ranked hike, so the numbers always agree with the list order.
-    previous = Math.min(previous, Math.max(1, raw - difficultyDock(hike)));
+    previous = Math.min(previous, Math.max(0, raw - difficultyDock(hike)));
     scores.set(hike.id, Math.round(previous * 10) / 10);
   }
   return scores;

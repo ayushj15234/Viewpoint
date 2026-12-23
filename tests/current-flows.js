@@ -5,6 +5,16 @@ async page => {
   await page.setViewportSize({ width: 390, height: 844 });
   // Sample photos come from another website. Blocking them keeps runs repeatable and checks the fallback.
   await page.route('https://images.unsplash.com/**', route => route.abort());
+  // The hike search is another service too. This answers like Photon, with a repeat and a street that should be hidden.
+  let searches = 0;
+  let searchDown = false;
+  await page.route('https://photon.komoot.io/**', route => {
+    searches++;
+    if (searchDown) return route.fulfill({ status: 503, body: 'busy' });
+    const query = new URL(route.request().url()).searchParams.get('q');
+    const place = (osm_key, osm_value, county) => ({ properties: { name: query.replace(/\b[a-z]/g, letter => letter.toUpperCase()), osm_key, osm_value, county, state: 'New York', countrycode: 'US' } });
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { features: query.startsWith('nothing') ? [] : [place('natural', 'peak', 'Ulster'), place('natural', 'peak', 'Ulster'), place('highway', 'residential', 'Kings')] } });
+  });
   await page.goto('http://localhost:8095');
   await page.getByText('Photo unavailable', { exact: true }).first().waitFor();
   check(await page.getByRole('button', { name: /^View .*reviewed by/ }).count() === 3, 'Feed shows three sample reviews');
@@ -12,9 +22,9 @@ async page => {
 
   // Log this hike: prefilled name, and a discard warning only after a change.
   const dialog = page.getByRole('dialog');
-  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  const save = dialog.getByRole('button', { name: /^(Save|Next)$/ });
+  const search = dialog.getByRole('textbox', { name: 'Search for your hike', exact: true });
   const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
-  const hikeName = dialog.getByRole('textbox', { name: 'Hike name', exact: true });
   await page.evaluate(() => { window.__prompts = 0; window.confirm = () => { window.__prompts++; return false; }; });
   await page.getByRole('button', { name: 'View Lake Minnewaska, reviewed by Sam Patel', exact: true }).click();
   await page.getByRole('heading', { name: 'Lake Minnewaska', exact: true }).waitFor();
@@ -23,19 +33,19 @@ async page => {
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Details fit a narrow viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Log this hike', exact: true }).click();
-  check(await hikeName.inputValue() === 'Lake Minnewaska', 'Log this hike prefills the name');
+  await dialog.getByText('Lake Minnewaska', { exact: true }).waitFor();
+  check(!(await search.count()), 'Log this hike skips the search');
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
   check(await page.evaluate(() => window.__prompts === 0), 'Unchanged form closes without a warning');
   await page.getByRole('button', { name: 'Log this hike', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Notes', exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Hike notes', exact: true }).fill('A great morning.');
   await cancel.click();
   check(await page.evaluate(() => window.__prompts === 1), 'Changed form asks before discarding');
   check(await dialog.getByRole('textbox', { name: 'Hike notes', exact: true }).inputValue() === 'A great morning.', 'Keep editing preserves notes');
-  await hikeName.fill('   ');
   await dialog.getByRole('radio', { name: 'Loved it', exact: true }).click();
-  await dialog.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
-  check(await save.isDisabled(), 'Blank name cannot save');
+  check(await save.isDisabled(), 'Difficulty is needed to save');
   await page.evaluate(() => { window.confirm = () => true; });
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
@@ -64,30 +74,50 @@ async page => {
   await page.getByText('No hikes match yet.', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await page.getByRole('button', { name: 'Ranked', exact: true }).click();
+  // Search: no match, a failed search, then adding by hand is always possible.
+  await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
+  await search.pressSequentially('nothing here', { delay: 20 });
+  await dialog.getByText('No hikes found', { exact: false }).waitFor();
+  check(searches === 1, `Typing a name sends one search, not ${searches}`);
+  searchDown = true;
+  await search.fill('broken');
+  await dialog.getByRole('alert').waitFor();
+  check(await dialog.getByRole('button', { name: 'Add broken myself', exact: true }).isVisible(), 'A failed search still allows adding by hand');
+  searchDown = false;
+  await dialog.getByRole('button', { name: 'Try again', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Broken, Ulster, New York', exact: true }).waitFor();
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
+
   for (let i = 1; i <= 7; i++) {
     await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
-    check(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Empty form must not save');
-    await page.getByRole('textbox', { name: 'Hike name', exact: true }).fill(`Test trail ${i}`);
+    await search.fill(`Test trail ${i}`);
+    // The last one is added by hand, as if the search had missed it.
+    if (i === 7) await dialog.getByRole('button', { name: 'Add Test trail 7 myself', exact: true }).click();
+    else await dialog.getByRole('button', { name: `Test Trail ${i}, Ulster, New York`, exact: true }).click();
+    check(await save.isDisabled(), 'Empty form must not save');
     await page.getByRole('radio', { name: 'Loved it', exact: true }).click();
     await page.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Location', exact: true }).fill('New York');
-    check(!(await dialog.getByRole('alert').count()), 'A location shows no number error');
+    await dialog.getByRole('button', { name: 'Time and length', exact: true }).click();
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('-1');
-    check(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Invalid duration blocked');
+    check(await save.isDisabled(), 'Invalid duration blocked');
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
     await page.getByRole('textbox', { name: 'Length in miles' }).fill('4');
     if (i === 7) {
-      const date = page.getByLabel('Date hiked', { exact: true });
+      await dialog.getByRole('button', { name: 'Date hiked', exact: true }).click();
+      const date = dialog.locator('input[type=date]');
       await date.fill('2999-01-01');
       check(await save.isDisabled(), 'A future date cannot save');
       await date.fill('2026-03-01');
     }
+    await dialog.getByRole('button', { name: 'Notes', exact: true }).click();
     await page.getByRole('textbox', { name: 'Hike notes', exact: true }).fill(`Notes for trail ${i}`);
-    if (i === 1) await page.getByRole('button', { name: 'Save', exact: true }).dblclick();
-    else await page.getByRole('button', { name: 'Save', exact: true }).click();
+    if (i === 1) await save.dblclick();
+    else await save.click();
     if (i > 1) {
-      await page.getByText('Which hike did you enjoy more?', { exact: true }).waitFor();
-      while (await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).count()) await page.getByRole('button', { name: `I enjoyed Test trail ${i} more`, exact: true }).click();
+      await page.getByText('Which do you prefer?', { exact: true }).waitFor();
+      const prefer = page.getByRole('button', { name: new RegExp(`^I prefer Test trail ${i}$`, 'i') });
+      while (await prefer.count()) await prefer.click();
     }
     await dialog.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Your lists' }).waitFor();
@@ -100,6 +130,11 @@ async page => {
   await page.getByText('Hiked Mar 1, 2026', { exact: true }).filter({ visible: true }).waitFor();
   check(!(await page.getByText('Revealed after seven ranked hikes', { exact: true }).count()), 'Detail unlocked');
   await page.getByRole('button', { name: /Back to/ }).click();
+  await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
+  await search.fill('test trail 1');
+  check(await dialog.getByRole('button', { name: 'Test Trail 1, Ulster, New York, already ranked', exact: true }).isDisabled(), 'A ranked hike cannot be picked again');
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: /1 hour/, exact: false }).click();
   await page.getByText('No hikes match yet.', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'Reset filters' }).click();
@@ -154,12 +189,13 @@ async page => {
   await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
   await page.getByRole('heading', { name: 'Your rankings', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
-  await hikeName.fill('Resize me');
+  await search.fill('Resize me');
+  await dialog.getByRole('button', { name: 'Resize Me, Ulster, New York', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  check(await hikeName.inputValue() === 'Resize me', 'Resizing keeps the form');
+  check(await dialog.getByText('Resize Me', { exact: true }).isVisible(), 'Resizing keeps the form');
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
   await feedTabAt('bottom');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, saved after refresh, two tabs, 320px layout, laptop layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, saved after refresh, two tabs, 320px layout, laptop layout', errors };
 }
