@@ -70,7 +70,7 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string, location?: string) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
@@ -93,6 +93,7 @@ export function HikeDetails({ hike, onBack, onLog, personalScore, rankedCount = 
         <Text accessibilityRole="header" style={s.sectionTitle}>Notes</Text>
         <Text style={s.detailNotes}>{hike.notes || 'No notes added to this hike.'}</Text>
       </View>
+      {!sample && <Press onPress={() => onEdit(hike)} accessibilityRole="button" accessibilityLabel="Edit this hike" style={s.editButton}><Feather name="edit-2" size={18} color={colors.green} /><Text style={s.editText}>Edit this hike</Text></Press>}
       {sample && <>
         <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log this hike" style={s.logButton}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log this hike</Text></Press>
         <Text style={s.logHelp}>Been here? Add your own ratings and notes.</Text>
@@ -135,5 +136,6 @@ const s = StyleSheet.create({
   ratingLabel: { fontSize: 15, fontWeight: '600', color: colors.ink, marginTop: 5 }, ratingMeaning: { fontSize: 13, color: colors.muted, marginTop: 5 },
   detailNotes: { color: colors.ink, fontSize: 17, lineHeight: 27, marginTop: 12 },
   logButton: { backgroundColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  editButton: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, editText: { color: colors.green, fontSize: 16, fontWeight: '600' },
   logText: { color: colors.white, fontSize: 16, fontWeight: '600' }, logHelp: { color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, marginTop: 12 },
 });

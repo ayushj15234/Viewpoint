@@ -15,11 +15,13 @@ import { RankingsScreen, ProfileScreen } from './src/PersonalScreens';
 import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
 
 export default function App() {
-  const { hikes, saved, problem, addHike, toggleSaved } = useJournal();
+  const { hikes, saved, problem, addHike, updateHike, toggleSaved } = useJournal();
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
-  const [selectedHike, setSelectedHike] = useState<Hike | FriendReview | null>(null);
-  const [log, setLog] = useState<{ id: number; open: boolean; trail?: Trail }>({ id: 0, open: false });
+  const [selected, setSelectedHike] = useState<Hike | FriendReview | null>(null);
+  // Read from the list, so an open hike shows its latest edits.
+  const selectedHike = selected && (hikes.find(hike => hike.id === selected.id) ?? selected);
+  const [log, setLog] = useState<{ id: number; open: boolean; trail?: Trail; editing?: Hike }>({ id: 0, open: false });
   const savedAt = useRef(0);
   const wide = useWide();
   useEffect(() => {
@@ -27,11 +29,13 @@ export default function App() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => { setSelectedHike(null); setSettings(false); return true; });
     return () => subscription.remove();
   }, [selectedHike, settings]);
-  const openLog = (trail?: Trail) => setLog(current => ({ id: current.id + 1, open: true, trail }));
-  function saveHike(hike: NewHike, rank: number) {
-    addHike(hike, rank);
+  const openLog = (trail?: Trail, editing?: Hike) => setLog(current => ({ id: current.id + 1, open: true, trail, editing }));
+  function saveHike(hike: NewHike, rank?: number) {
     savedAt.current = Date.now();
-    setLog(current => ({ ...current, open: false })); setSelectedHike(null); setTab('My hikes');
+    setLog(current => ({ ...current, open: false }));
+    if (log.editing) { updateHike({ ...log.editing, ...hike }, rank); return; }
+    addHike(hike, rank ?? hikes.length);
+    setSelectedHike(null); setTab('My hikes');
   }
   // The left menu stays visible over a hike or Settings, so picking a tab has to close them.
   function openTab(next: Tab) {
@@ -49,7 +53,7 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings} />}
           <View style={s.flex}>
-            {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {settings ? <SettingsScreen onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
@@ -60,7 +64,7 @@ export default function App() {
             </View>
           </View>
         </View>
-        <LogHikeSheet key={log.id} visible={log.open} initialTrail={log.trail} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
+        <LogHikeSheet key={log.id} visible={log.open} initialTrail={log.trail} editing={log.editing} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

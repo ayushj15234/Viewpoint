@@ -14,32 +14,40 @@ import { Trail } from './hikeSearch';
 const green = colors.green;
 type Detail = 'date' | 'size' | 'notes';
 
-// Logging in three steps: search, rate, compare. Give it a new key each time it opens so it starts empty.
-export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: { visible: boolean; initialTrail?: Trail; hikes: Hike[]; onSave: (hike: NewHike, rank: number) => void; onClose: () => void }) {
+// Logging in three steps: search, rate, compare. Give it a new key each time it opens so it starts fresh.
+// Editing opens the same form filled in. It asks for comparisons only after a new rating or on request.
+export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, onClose }: { visible: boolean; initialTrail?: Trail; editing?: Hike; hikes: Hike[]; onSave: (hike: NewHike, rank?: number) => void; onClose: () => void }) {
   const wide = useWide();
   const [trail, setTrail] = useState(initialTrail);
   const [query, setQuery] = useState('');
-  const [notes, setNotes] = useState('');
-  const [sentiment, setSentiment] = useState<Hike['sentiment']>();
-  const [difficulty, setDifficulty] = useState(0);
-  const [duration, setDuration] = useState('');
-  const [length, setLength] = useState('');
-  const [initialDate] = useState(() => today());
+  const [notes, setNotes] = useState(editing?.notes ?? '');
+  const [sentiment, setSentiment] = useState(editing?.sentiment);
+  const [difficulty, setDifficulty] = useState(editing?.difficulty ?? 0);
+  const [duration, setDuration] = useState(String(editing?.durationMinutes ?? ''));
+  const [length, setLength] = useState(String(editing?.lengthMiles ?? ''));
+  const [initialDate] = useState(() => editing ? editing.hikedOn ?? '' : today());
   const [hikedOn, setHikedOn] = useState(initialDate);
   const [opened, setOpened] = useState<Detail[]>([]);
   const [bounds, setBounds] = useState<{ low: number; high: number } | null>(null);
   // Another browser tab can add a hike mid-comparison, which moves the ranks. Go back to the rating and compare again.
   useEffect(() => setBounds(null), [hikes]);
-  const ranked = trail && findHike(hikes, trail);
+  // A hike is never compared with itself.
+  const others = editing ? hikes.filter(hike => hike.id !== editing.id) : hikes;
+  const ranked = trail && findHike(others, trail);
+  const range = comparisonBounds(others, sentiment);
+  const keepsRank = Boolean(editing && sentiment === editing.sentiment);
   function rate() {
-    if (canContinue) narrow(comparisonBounds(hikes, sentiment));
+    if (!canContinue) return;
+    if (keepsRank) save(); else narrow(range);
   }
   // Each comparison halves the range. When nothing is left to compare, the hike has its rank.
   function narrow(next: { low: number; high: number }) {
-    if (!trail) return;
     if (next.low !== next.high) { setBounds(next); return; }
     setBounds(null);
-    onSave({ name: trail.name, sentiment, difficulty, notes: notes.trim(), location: trail.location, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, next.low);
+    save(next.low);
+  }
+  function save(rank?: number) {
+    if (trail) onSave({ name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
   }
   function compare(preferNew: boolean) {
     if (!bounds) return;
@@ -50,12 +58,15 @@ export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: 
     setBounds(null); setTrail(undefined);
   }
   function close() {
-    if (trail !== initialTrail || notes.trim() || sentiment || difficulty || duration.trim() || length.trim() || hikedOn !== initialDate) {
+    const changed = trail?.name !== initialTrail?.name || (trail?.location ?? '') !== (initialTrail?.location ?? '') || notes.trim() !== (editing?.notes ?? '') || sentiment !== editing?.sentiment || difficulty !== (editing?.difficulty ?? 0)
+      || duration.trim() !== String(editing?.durationMinutes ?? '') || length.trim() !== String(editing?.lengthMiles ?? '') || hikedOn !== initialDate;
+    const question = editing ? 'Discard these edits?' : 'Discard this hike?';
+    if (changed) {
       if (Platform.OS === 'web') {
-        if (window.confirm('Discard this hike? Your changes haven’t been saved.')) onClose();
+        if (window.confirm(`${question} Your changes haven’t been saved.`)) onClose();
         return;
       }
-      Alert.alert('Discard this hike?', 'Your changes haven’t been saved.', [
+      Alert.alert(question, 'Your changes haven’t been saved.', [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: onClose },
       ]);
@@ -64,10 +75,9 @@ export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: 
   const positive = (value: string) => !value.trim() || positiveNumber(value) !== undefined;
   const dateError = !hikedOn.trim() ? '' : !validDate(hikedOn) ? 'Enter a full date, or clear it.' : hikedOn.trim() > today() ? 'Choose today or an earlier date.' : '';
   const sizeError = !positive(duration) || !positive(length);
-  const missing = [!sentiment && 'how it was', !difficulty && 'how hard it felt'].filter(Boolean);
+  const missing = [!trail?.name.trim() && 'a name', !sentiment && 'how it was', !difficulty && 'how hard it felt'].filter(Boolean);
   const canContinue = Boolean(trail && !ranked && !missing.length && !sizeError && !dateError);
-  const range = comparisonBounds(hikes, sentiment);
-  const comparing = trail && bounds ? hikes[Math.floor((bounds.low + bounds.high) / 2)] : undefined;
+  const comparing = trail && bounds ? others[Math.floor((bounds.low + bounds.high) / 2)] : undefined;
   const comparingScore = comparing && personalScore(comparing.id, hikes);
   // A section with a mistake stays open, so the reason the button is off is always visible.
   const isOpen = (detail: Detail) => opened.includes(detail) || (detail === 'date' && !!dateError) || (detail === 'size' && sizeError);
@@ -76,7 +86,7 @@ export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: 
   function detailRow(detail: Detail, label: string, summary: string) {
     return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: isOpen(detail) }} onPress={() => flip(detail)} style={s.detailRow}><Text style={s.detailLabel}>{label}</Text><Text numberOfLines={1} style={s.detailSummary}>{summary}</Text><Feather name={isOpen(detail) ? 'chevron-up' : 'chevron-down'} size={20} color={green} /></Press>;
   }
-  const picked = trail && <View style={[s.card, s.picked]}><View style={s.flex}><Text style={s.pickedName}>{trail.name}</Text><Text style={s.help}>{trail.location ?? 'Location not added'}</Text></View><Press accessibilityRole="button" accessibilityLabel="Change hike" onPress={changeTrail} style={s.textButton}><Text style={s.link}>Change</Text></Press></View>;
+  const picked = trail && <View style={[s.card, s.picked]}><View style={s.flex}><Text style={s.pickedName}>{trail.name}</Text><Text style={s.help}>{trail.location || 'Location not added'}</Text></View>{!editing && <Press accessibilityRole="button" accessibilityLabel="Change hike" onPress={changeTrail} style={s.textButton}><Text style={s.link}>Change</Text></Press>}</View>;
   return (
     <Modal visible={visible} animationType={wide ? 'fade' : 'slide'} presentationStyle={wide ? 'overFullScreen' : 'pageSheet'} transparent={wide} onRequestClose={close}>
       <View style={[s.flex, wide && s.backdrop]}>
@@ -85,8 +95,8 @@ export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: 
         <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={s.sheetHeader}>
             <Press onPress={close} accessibilityRole="button" style={s.textButton}><Text style={s.link}>Cancel</Text></Press>
-            <Text style={s.sheetTitle}>{comparing ? 'Compare hikes' : trail ? 'Rate this hike' : 'Log a hike'}</Text>
-            {trail && !comparing ? <Press onPress={rate} disabled={!canContinue} accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} style={s.textButton}><Text style={[s.link, !canContinue && s.disabled]}>{sentiment && range.low === range.high ? 'Save' : 'Next'}</Text></Press> : <View style={s.textButton} />}
+            <Text style={s.sheetTitle}>{comparing ? 'Compare hikes' : editing ? 'Edit hike' : trail ? 'Rate this hike' : 'Log a hike'}</Text>
+            {trail && !comparing ? <Press onPress={rate} disabled={!canContinue} accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} style={s.textButton}><Text style={[s.link, !canContinue && s.disabled]}>{keepsRank || (sentiment && range.low === range.high) ? 'Save' : 'Next'}</Text></Press> : <View style={s.textButton} />}
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.form}>
             {!trail && <TrailSearch query={query} onQuery={setQuery} hikes={hikes} onPick={setTrail} />}
@@ -94,22 +104,28 @@ export function LogHikeSheet({ visible, initialTrail, hikes, onSave, onClose }: 
               {picked}
               <Text accessibilityRole="header" style={s.question}>Which do you prefer?</Text>
               <View style={s.choices}>
-                <Press accessibilityRole="button" accessibilityLabel={`I prefer ${trail.name}`} onPress={() => compare(true)} style={s.choice}><Text style={s.choiceName}>{trail.name}</Text><Text style={s.choiceHelp}>{trail.location ?? 'New hike'}</Text></Press>
+                <Press accessibilityRole="button" accessibilityLabel={`I prefer ${trail.name}`} onPress={() => compare(true)} style={s.choice}><Text style={s.choiceName}>{trail.name}</Text><Text style={s.choiceHelp}>{trail.location || (editing ? 'Location not added' : 'New hike')}</Text></Press>
                 <Press accessibilityRole="button" accessibilityLabel={`I prefer ${comparing.name}`} onPress={() => compare(false)} style={s.choice}><Text style={s.choiceName}>{comparing.name}</Text><Text style={s.choiceHelp}>{comparing.location ?? 'Location not added'}</Text>{comparingScore === undefined ? <Text style={s.choiceHelp}>Ranked #{hikes.indexOf(comparing) + 1}</Text> : <ScorePill score={comparingScore} sentiment={comparing.sentiment} />}</Press>
                 <View style={s.or}><Text style={s.orText}>OR</Text></View>
               </View>
               <Press accessibilityRole="button" onPress={() => setBounds(null)} style={s.textButton}><Text style={s.link}>Back to rating</Text></Press>
             </>}
             {trail && !comparing && <>
-              {picked}
-              {ranked && <Text accessibilityRole="alert" style={s.fieldError}>This hike is already ranked #{hikes.indexOf(ranked) + 1}. Change it to log a different one.</Text>}
+              {editing ? <View style={s.card}>
+                <Text style={s.fieldLabel}>Name</Text><TextInput accessibilityLabel="Hike name" value={trail.name} onChangeText={name => setTrail({ ...trail, name })} maxLength={120} style={[s.input, s.field]} />
+                <Text style={s.fieldLabel}>Location</Text><TextInput accessibilityLabel="Hike location" placeholder="Optional" placeholderTextColor={colors.muted} value={trail.location ?? ''} onChangeText={location => setTrail({ ...trail, location })} maxLength={120} style={s.input} />
+              </View> : picked}
+              {ranked && <Text accessibilityRole="alert" style={s.fieldError}>{editing ? 'You already logged another hike with this name and place.' : `This hike is already ranked #${hikes.indexOf(ranked) + 1}. Change it to log a different one.`}</Text>}
               <View style={s.card}><Text style={s.label}>How was it?</Text><View style={s.ratings}>{(['Loved it', 'It was okay', 'Not for me'] as const).map(value => {
                 const chosen = sentiment === value;
                 return <Press key={value} accessibilityRole="radio" accessibilityLabel={value} accessibilityState={{ checked: chosen }} onPress={() => setSentiment(value)} style={s.ratingOption}><View style={[s.circle, { borderColor: ratingColors[value].dark, backgroundColor: ratingColors[value][chosen ? 'dark' : 'soft'] }]}>{chosen && <Feather name="check" size={28} color={colors.white} />}</View><Text style={[s.ratingText, { color: ratingColors[value].dark }, chosen && s.chosenText]}>{value}</Text></Press>;
-              })}</View></View>
+              })}</View>
+                {keepsRank && range.low !== range.high && <Press accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} disabled={!canContinue} onPress={() => narrow(range)} style={[s.textButton, s.again]}><Text style={[s.link, !canContinue && s.disabled]}>Compare again</Text></Press>}
+                {editing && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
+              </View>
               <View style={s.card}><Text style={s.label}>How hard did it feel?</Text><View style={s.chips}>{difficultyLabels.map((option, i) => <Press key={option} accessibilityRole="radio" accessibilityLabel={`Difficulty: ${option}`} accessibilityState={{ checked: difficulty === i + 1 }} onPress={() => setDifficulty(i + 1)} style={[s.chip, difficulty === i + 1 && s.chosenChip]}><Text style={[s.chipText, difficulty === i + 1 && s.chosenChipText]}>{option}</Text></Press>)}</View></View>
               <View style={[s.card, s.details]}><Text style={s.label}>Add details (optional)</Text>
-                {detailRow('date', 'Date hiked', hikedOn === initialDate ? 'Today' : formatDate(hikedOn))}
+                {detailRow('date', 'Date hiked', hikedOn === today() ? 'Today' : formatDate(hikedOn))}
                 {isOpen('date') && <View style={s.field}><DateField label="Date hiked" value={hikedOn} onChange={setHikedOn} style={s.input} />{!!dateError && <Text accessibilityRole="alert" style={s.fieldError}>{dateError}</Text>}</View>}
                 {detailRow('size', 'Time and length', size)}
                 {isOpen('size') && [{ label: 'Duration in minutes', value: duration, change: setDuration }, { label: 'Length in miles', value: length, change: setLength }].map(field => <View key={field.label} style={s.field}><Text style={s.fieldLabel}>{field.label}</Text><TextInput accessibilityLabel={field.label} value={field.value} onChangeText={field.change} keyboardType="decimal-pad" style={s.input} maxLength={8} />{!positive(field.value) && <Text accessibilityRole="alert" style={s.fieldError}>Enter a number greater than 0.</Text>}</View>)}
@@ -147,6 +163,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { minHeight: 48, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }, chosenChip: { backgroundColor: green, borderColor: green },
   chipText: { color: colors.ink, fontSize: 16, fontWeight: '500' }, chosenChipText: { color: colors.white, fontWeight: '600' },
+  again: { marginTop: 14 },
   details: { paddingBottom: 4 },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, detailLabel: { fontSize: 16, color: colors.ink }, detailSummary: { flex: 1, textAlign: 'right', fontSize: 15, color: colors.muted },
   field: { marginBottom: 16 }, fieldLabel: { fontSize: 15, color: colors.muted, marginBottom: 6 }, fieldError: { fontSize: 15, lineHeight: 21, color: colors.error, marginTop: 8 },

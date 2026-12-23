@@ -37,8 +37,11 @@ assert.equal(filterHikes([{ ...hike(0), lengthMiles: undefined }], filters).leng
 const { positiveNumber } = require('../src/hikes.ts');
 for (const [text, value] of [['3.5', 3.5], ['3,5', 3.5], [' 5 ', 5], ['.5', 0.5], ['120', 120]]) assert.equal(positiveNumber(text), value);
 for (const text of ['', '0', '-1', '1,000', '1e3', '0x10', 'abc', '3.5.1']) assert.equal(positiveNumber(text), undefined, text);
-const { findHike, insertHike, toggle } = require('../src/journal.ts');
+const { findHike, insertHike, replaceHike, toggle } = require('../src/journal.ts');
 assert.deepEqual([0, 1, 2].map(rank => insertHike([hike('a'), hike('b')], hike('new'), rank).map(h => h.id).join()), ['new,a,b', 'a,new,b', 'a,b,new']);
+const order = [hike('a'), hike('b'), hike('c')];
+assert.deepEqual(replaceHike(order, { ...hike('b'), name: 'Fixed' }).map(h => h.name), ['Trail a', 'Fixed', 'Trail c'], 'an edit keeps the rank');
+assert.deepEqual([0, 1, 2].map(rank => replaceHike(order, hike('b'), rank).map(h => h.id).join()), ['b,a,c', 'a,b,c', 'a,c,b']);
 assert.ok(findHike([hike('a')], { name: ' trail A ' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail B' }));
 assert.ok(!findHike([hike('a')], { name: 'Trail a', location: 'Maine' }), 'same name in another place is another hike');
@@ -74,4 +77,4 @@ assert.deepEqual(parseJournal(null), { hikes: [], saved: [], complete: true });
 for (const text of ['', '{oops', 'null', '[]', '{"version":2,"hikes":[],"saved":[]}', '{"version":1,"hikes":{}}']) assert.equal(parseJournal(text).complete, false, text);
 const damaged = JSON.stringify({ version: 1, hikes: [hike('a'), null, { ...hike('b'), difficulty: 9 }, { ...hike('c'), hikedOn: 'soon' }], saved: ['x', 3] });
 assert.deepEqual(parseJournal(damaged), { hikes: [hike('a')], saved: ['x'], complete: false });
-console.log('Ranking, seven-hike unlock, insertion boundaries, number entry, dates, saved data, trail search results, and combined filters passed.');
+console.log('Ranking, seven-hike unlock, insertion boundaries, edits, number entry, dates, saved data, trail search results, and combined filters passed.');

@@ -166,6 +166,53 @@ async page => {
   await page.getByText('Hiked Mar 1, 2026', { exact: true }).filter({ visible: true }).waitFor();
   await page.getByRole('button', { name: 'Back to Your rankings', exact: true }).click();
 
+  // Edit: a typo keeps the rank, a new rating compares again, and a hike can never be deleted.
+  const open = name => page.getByRole('button', { name, exact: true }).click();
+  const names = async () => (await ranks()).replace(/Rank \d: Test trail /gi, '');
+  const edit = page.getByRole('button', { name: 'Edit this hike', exact: true });
+  const hikeName = dialog.getByRole('textbox', { name: 'Hike name', exact: true });
+  await open('Rank 1: Test trail 7');
+  check(!(await page.getByRole('button', { name: /delete/i }).count()), 'Hikes cannot be deleted');
+  await edit.click();
+  await page.evaluate(() => { window.__prompts = 0; window.confirm = () => { window.__prompts++; return true; }; });
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
+  check(await page.evaluate(() => window.__prompts === 0), 'An unchanged edit closes without a warning');
+  await edit.click();
+  await hikeName.fill('');
+  check(await save.isDisabled(), 'A name is needed');
+  await hikeName.fill('Test Trail 6');
+  await dialog.getByText('You already logged another hike', { exact: false }).waitFor();
+  check(await save.isDisabled(), 'An edit cannot copy another hike');
+  await hikeName.fill('Fixed name');
+  await save.dblclick();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('heading', { name: 'Fixed name', exact: true }).waitFor();
+  await page.getByText('Notes for trail 7', { exact: true }).waitFor();
+  await open('Back to Your rankings');
+  check(await names() === 'Rank 1: Fixed name,6,5,4,3,2,1', `A typo fix keeps the rank: ${await names()}`);
+  // Compare again: always preferring the other hike sends this one to the bottom of its group.
+  const loseAll = async () => { while (await dialog.getByText('Which do you prefer?', { exact: true }).isVisible()) await dialog.getByRole('button', { name: /^I prefer Test/ }).click(); };
+  await open('Rank 1: Fixed name');
+  await edit.click();
+  await dialog.getByRole('button', { name: 'Compare again', exact: true }).click();
+  await loseAll();
+  await dialog.waitFor({ state: 'hidden' });
+  await open('Back to Your rankings');
+  check(await names() === '6,5,4,3,2,1,Rank 7: Fixed name', `Compare again moves it: ${await names()}`);
+  await open('Rank 1: Test Trail 6');
+  await edit.click();
+  await dialog.getByRole('radio', { name: 'Not for me', exact: true }).click();
+  await save.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('Not for me', { exact: true }).filter({ visible: true }).waitFor();
+  await open('Back to Your rankings');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
+  await page.evaluate(() => { window.confirm = () => true; });
+  await page.getByRole('button', { name: 'Rank 1: Test Trail 5', exact: true }).waitFor();
+  check(await names() === '5,4,3,2,1,Rank 6: Fixed name,6', `Edits survive a refresh: ${await names()}`);
+
   // A second tab shows the same hikes, and neither tab overwrites the other's changes.
   const other = await page.context().newPage();
   await other.route('https://images.unsplash.com/**', route => route.abort());
@@ -194,7 +241,7 @@ async page => {
     return tab && (tab.getBoundingClientRect().y > innerHeight / 2 ? 'bottom' : 'top') === where;
   }, place);
   await feedTabAt('top');
-  await page.getByRole('button', { name: /Test trail 7/ }).click();
+  await page.getByRole('button', { name: /Fixed name/ }).click();
   await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
   await page.getByRole('heading', { name: 'Your rankings', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
@@ -206,5 +253,5 @@ async page => {
   await dialog.waitFor({ state: 'hidden' });
   await feedTabAt('bottom');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, saved after refresh, two tabs, 320px layout, laptop layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout', errors };
 }

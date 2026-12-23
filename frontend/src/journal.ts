@@ -10,6 +10,10 @@ export const findHike = (hikes: Hike[], { name, location }: { name: string; loca
   hike.name.toLowerCase() === name.trim().toLowerCase() && (!hike.location || !location || hike.location.toLowerCase() === location.toLowerCase()));
 // The order of the list is the ranking, so adding a hike means placing it at its rank.
 export const insertHike = (hikes: Hike[], hike: Hike, rank: number) => [...hikes.slice(0, rank), hike, ...hikes.slice(rank)];
+// Without a rank the hike keeps its place, so fixing a typo never moves it.
+export const replaceHike = (hikes: Hike[], hike: Hike, rank?: number) => rank === undefined
+  ? hikes.map(item => item.id === hike.id ? hike : item)
+  : insertHike(hikes.filter(item => item.id !== hike.id), hike, rank);
 export const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id];
 
 const KEY = 'viewpoint.journal';
@@ -93,6 +97,8 @@ export function useJournal() {
     saved: journal.saved,
     problem: journal.problem,
     addHike: (hike: NewHike, rank: number) => change(({ hikes, saved }) => ({ hikes: insertHike(hikes, { ...hike, id: Date.now().toString() }, rank), saved })),
+    // `rank` counts places in the list without this hike.
+    updateHike: (hike: Hike, rank?: number) => change(({ hikes, saved }) => ({ hikes: replaceHike(hikes, hike, rank), saved })),
     toggleSaved: (id: string) => change(({ hikes, saved }) => ({ hikes, saved: toggle(saved, id) })),
   };
 }
