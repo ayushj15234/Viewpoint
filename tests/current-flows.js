@@ -71,6 +71,7 @@ async page => {
     await page.getByRole('radio', { name: 'Loved it', exact: true }).click();
     await page.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
     await page.getByRole('textbox', { name: 'Location', exact: true }).fill('New York');
+    check(!(await dialog.getByRole('alert').count()), 'A location shows no number error');
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('-1');
     check(await page.getByRole('button', { name: 'Save', exact: true }).isDisabled(), 'Invalid duration blocked');
     await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
