@@ -28,7 +28,7 @@ async page => {
   await page.evaluate(() => { window.__prompts = 0; window.confirm = () => { window.__prompts++; return false; }; });
   await page.getByRole('button', { name: 'View Lake Minnewaska, reviewed by Sam Patel', exact: true }).click();
   await page.getByRole('heading', { name: 'Lake Minnewaska', exact: true }).waitFor();
-  await page.getByText('Fairly easy', { exact: true }).filter({ visible: true }).waitFor();
+  await page.getByText('Loved it · Fairly easy', { exact: true }).filter({ visible: true }).waitFor();
   await page.setViewportSize({ width: 320, height: 700 });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Details fit a narrow viewport');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -139,10 +139,10 @@ async page => {
   }
   await page.getByText('Your personal scores are unlocked', { exact: true }).waitFor();
   await page.getByRole('button', { name: /Test trail 7/ }).click();
-  await page.getByText('Your personal score', { exact: true }).waitFor();
-  await page.getByText('Notes for trail 7', { exact: true }).waitFor();
+  await page.getByLabel('Score: 10.0 out of 10', { exact: true }).filter({ visible: true }).waitFor();
+  await page.getByText('You ranked Test trail 7 #1 of 7', { exact: true }).waitFor();
+  await page.getByText('Notes: Notes for trail 7', { exact: true }).waitFor();
   await page.getByText('Hiked Mar 1, 2026', { exact: true }).filter({ visible: true }).waitFor();
-  check(!(await page.getByText('Revealed after seven ranked hikes', { exact: true }).count()), 'Detail unlocked');
   await page.getByRole('button', { name: /Back to/ }).click();
   await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
   await search.fill('test trail 1');
@@ -193,7 +193,7 @@ async page => {
   await save.dblclick();
   await dialog.waitFor({ state: 'hidden' });
   await page.getByRole('heading', { name: 'Fixed name', exact: true }).waitFor();
-  await page.getByText('Notes for trail 7', { exact: true }).waitFor();
+  await page.getByText('Notes: Notes for trail 7', { exact: true }).waitFor();
   await open('Back to Your rankings');
   check(await names() === 'Rank 1: Fixed name,6,5,4,3,2,1', `A typo fix keeps the rank: ${await names()}`);
   // Compare again: always preferring the other hike sends this one to the bottom of its group.

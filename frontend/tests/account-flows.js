@@ -106,7 +106,7 @@ async page => {
   await phone.shown('Saved to your account');
   check(await phone.ranks() === 'Rattlesnake Ledge,Mount Si,Snow Lake,Tiger Mountain', 'The other device shows the same ranking');
   await phone.button('Rank 2: Mount Si').click();
-  await phone.shown('Clear day');
+  await phone.shown('Notes: Clear day');
   await phone.shown('Hiked May 2, 2026');
 
   // An edit on one device reaches the other when it is opened again.
@@ -114,13 +114,13 @@ async page => {
   await phone.button('Notes').click().catch(() => {});
   await phone.field('Hike notes').fill('Foggy after all');
   await phone.button('Save').click();
-  await phone.shown('Foggy after all');
+  await phone.shown('Notes: Foggy after all');
   await phone.openTab('Profile');
   await phone.shown('Saved to your account');
   await page.reload();
   await laptop.openTab('Your rankings');
   await laptop.button('Rank 2: Mount Si').click();
-  await laptop.shown('Foggy after all');
+  await laptop.shown('Notes: Foggy after all');
 
   // With the database out of reach, a hike waits on the device, survives a refresh, and goes out once.
   await page.route(`${database}/**`, route => route.abort());
@@ -221,9 +221,12 @@ async page => {
   await phone.openTab('Your rankings');
   await phone.button('Rank 1: Lake Serene').click();
   const hikePhoto = (person, name) => person.tab.getByRole('img', { name, exact: true }).filter({ visible: true }).first().getAttribute('src');
+  await phone.shown('Ana M ranked Lake Serene #1 of 6');
+  await phone.button('Open photo 1 of 2').click();
   const wideLink = await hikePhoto(phone, 'Photo 1 of 2');
-  await phone.button('Show photo 2').click();
+  await phone.button('Next photo').click();
   const tallLink = await hikePhoto(phone, 'Photo 2 of 2');
+  await phone.button('Close photo').click();
   const [wideFile, tallFile] = await Promise.all([wideLink, tallLink].map(async src => (await page.request.get(src)).body()));
   const measure = src => page.evaluate(async src => { const photo = await createImageBitmap(await (await fetch(src)).blob()); return [photo.width, photo.height].join(); }, src);
   check(!wideFile.includes('GPS') && !wideFile.includes('Exif'), 'Hike photos have no hidden details');
@@ -275,7 +278,7 @@ async page => {
   await phone.shown('A hike holds 5 photos, so some were left out.');
   check(await phone.button('Add photos').count() === 0, 'A full hike takes no more');
   await phone.button('Save').click();
-  await phone.button('Show photo 5').waitFor();
+  await phone.button('Open photo 5 of 5').waitFor();
   await settles(5, 'Saving deletes the removed photo');
   check(!(await opens(own)), 'The removed photo is gone');
   await phone.openTab('Profile');

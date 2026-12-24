@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Image, Modal, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { difficultyLabels, formatDate, formatDuration, friendReviews, FriendReview, Hike } from './hikes';
 import { usePhotoLinks } from './hikePhotos';
 
@@ -46,20 +47,40 @@ export function HikePhoto({ uri, label, whole = false }: { uri?: string | null; 
   return <><Feather name="image" size={24} color={colors.muted} />{whole && <Text style={s.photoStatus}>{uri === undefined ? 'Loading photo…' : 'Photo unavailable'}</Text>}</>;
 }
 
+// Small photos under a review. Tapping one opens it large.
 function HikePhotos({ photos }: { photos: string[] }) {
-  const [picked, setPicked] = useState('');
+  const [open, setOpen] = useState<number>();
   const link = usePhotoLinks(photos);
-  const shown = Math.max(0, photos.indexOf(picked)); // The picked one can be removed while editing.
-  return <View style={s.detailPhoto}>
-    <View style={s.mainPhoto}><HikePhoto key={photos[shown]} uri={link(photos[shown])} label={`Photo ${shown + 1} of ${photos.length}`} whole /></View>
-    {photos.length > 1 && <View style={s.thumbs}>{photos.map((path, index) => <Press key={path} accessibilityRole="button" accessibilityLabel={`Show photo ${index + 1}`} accessibilityState={{ selected: index === shown }} onPress={() => setPicked(path)} style={[s.thumb, index === shown && s.thumbShown]}><HikePhoto uri={link(path)} label="" /></Press>)}</View>}
+  const shown = open === undefined ? undefined : photos[open];
+  const step = (by: number) => setOpen((open! + by + photos.length) % photos.length);
+  return <View style={s.thumbs}>
+    {photos.map((path, index) => <Press key={path} accessibilityRole="button" accessibilityLabel={`Open photo ${index + 1} of ${photos.length}`} onPress={() => setOpen(index)} style={s.thumb}><HikePhoto uri={link(path)} label="" /></Press>)}
+    <Modal visible={shown !== undefined} transparent animationType="fade" onRequestClose={() => setOpen(undefined)}>
+      <SafeAreaView style={s.viewer}>
+        <View style={s.viewerBar}><Text style={s.viewerText}>{(open ?? 0) + 1} of {photos.length}</Text><Press accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setOpen(undefined)} style={s.viewerButton}><Feather name="x" size={26} color={colors.white} /></Press></View>
+        <View style={s.viewerPhoto}>{shown !== undefined && <HikePhoto key={shown} uri={link(shown)} label={`Photo ${open! + 1} of ${photos.length}`} whole />}</View>
+        {photos.length > 1 && <View style={s.viewerSteps}><Press accessibilityRole="button" accessibilityLabel="Previous photo" onPress={() => step(-1)} style={s.viewerButton}><Feather name="chevron-left" size={30} color={colors.white} /></Press><Press accessibilityRole="button" accessibilityLabel="Next photo" onPress={() => step(1)} style={s.viewerButton}><Feather name="chevron-right" size={30} color={colors.white} /></Press></View>}
+      </SafeAreaView>
+    </Modal>
   </View>;
 }
 
-export function ReviewRatings({ hike }: { hike: FriendReview }) {
-  return <View style={s.ratings}>
-    <View style={s.scored}><ScorePill score={hike.score} sentiment={hike.sentiment} /><Text style={s.rating}>{hike.sentiment}</Text></View>
-    <Text style={s.rating}><Text style={s.score}>{difficultyLabels[hike.difficulty - 1]}</Text> difficulty</Text>
+// One person's review: who ranked it, the score in a circle, then notes and photos. The feed and your own hikes share it.
+function ReviewCard({ hike, avatar, author, ranked, place, when, score, short = false, children }: { hike: Hike; avatar: React.ReactNode; author: string; ranked: string; place?: string; when?: string; score?: number; short?: boolean; children?: React.ReactNode }) {
+  const rating = ratingColors[hike.sentiment ?? 'It was okay'];
+  return <View>
+    <View style={s.person}>
+      {avatar}
+      <View style={s.personCopy}>
+        <Text style={s.headline}><Text style={s.bold}>{author}</Text> ranked <Text style={s.bold}>{ranked}</Text></Text>
+        {!!place && <Text style={s.reviewDetail}>{place}</Text>}
+        <Text style={s.reviewDetail}><Text style={[s.sentiment, { color: rating.dark }]}>{hike.sentiment}</Text> · {difficultyLabels[hike.difficulty - 1]}</Text>
+        {!!when && <Text style={s.reviewDetail}>{when}</Text>}
+      </View>
+      <View accessible accessibilityLabel={score === undefined ? 'Score locked' : `Score: ${score.toFixed(1)} out of 10`} style={[s.score, score !== undefined && { borderColor: rating.dark, backgroundColor: rating.soft }]}>{score === undefined ? <Feather name="lock" size={19} color={colors.muted} /> : <Text maxFontSizeMultiplier={1.3} style={[s.scoreText, { color: rating.dark }]}>{score.toFixed(1)}</Text>}</View>
+    </View>
+    {!!hike.notes && <Text style={s.notes} numberOfLines={short ? 3 : undefined}><Text style={s.bold}>Notes: </Text>{hike.notes}</Text>}
+    {children}
   </View>;
 }
 
@@ -72,24 +93,19 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
     </View>
     {reviews.length === 0 && <Text style={s.end}>No hikes here yet. Try another search or save a hike from the feed.</Text>}
     {reviews.map(review => <View key={review.id} style={s.post}>
-      <View style={s.person}>
-        <View style={s.avatar}><Text style={s.initials}>{review.initials}</Text></View>
-        <View style={s.personCopy}><Text style={s.author}>{review.author}</Text><Text style={s.time}>Logged a hike · {review.when}</Text></View>
-        {onSave && <Press accessibilityRole="button" accessibilityLabel={`${saved.includes(review.id) ? 'Remove' : 'Save'} ${review.name} ${saved.includes(review.id) ? 'from' : 'to'} Next up`} accessibilityState={{ selected: saved.includes(review.id) }} onPress={() => onSave(review.id)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><Feather name={saved.includes(review.id) ? 'check' : 'bookmark'} size={21} color={colors.green} /></Press>}
-      </View>
       <Press onPress={() => onOpen(review)} accessibilityRole="button" accessibilityLabel={`View ${review.name}, reviewed by ${review.author}`}>
-        <View style={s.trailHeading}><View style={s.trailCopy}><Text style={s.trailName}>{review.name}</Text><Text style={s.location}>{review.location}</Text></View><Feather name="chevron-right" size={22} color={colors.green} /></View>
-        <ReviewRatings hike={review} />
-        <Text style={s.reviewText} numberOfLines={3}>{review.notes}</Text>
-        {review.photo && <TrailPhoto uri={review.photo} />}
-        <Text style={s.viewDetails}>View hike & review</Text>
+        <ReviewCard hike={review} score={review.score} place={review.location} when={review.when} short avatar={<View style={s.avatar}><Text style={s.initials}>{review.initials}</Text></View>}
+          author={review.author} ranked={review.name}>
+          {review.photo && <View style={s.thumbs}><View style={s.thumb}><HikePhoto uri={review.photo} label="Illustrative mountain scenery; not a verified photo of this hike" /></View></View>}
+        </ReviewCard>
       </Press>
+      {onSave && <Press accessibilityRole="button" accessibilityLabel={`${saved.includes(review.id) ? 'Remove' : 'Save'} ${review.name} ${saved.includes(review.id) ? 'from' : 'to'} Next up`} accessibilityState={{ selected: saved.includes(review.id) }} onPress={() => onSave(review.id)} style={s.save}><Feather name={saved.includes(review.id) ? 'check' : 'bookmark'} size={20} color={colors.green} /><Text style={s.saveText}>{saved.includes(review.id) ? 'In Next up' : 'Save to Next up'}</Text></Press>}
     </View>)}
     {reviews.length > 0 && <Text style={s.end}>You’re all caught up on the sample feed.</Text>}
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+export function HikeDetails({ hike, avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
@@ -101,16 +117,16 @@ export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, ranked
       {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
       {hike.hikedOn && <Text style={s.detailLocation}>Hiked {formatDate(hike.hikedOn)}</Text>}
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
-      {hike.photo ? <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View> : hike.photos?.length ? <HikePhotos photos={hike.photos} /> : <View style={s.noPhoto}><Feather name="camera" size={24} color={colors.muted} /><Text style={s.noPhotoText}>No photos added to this hike yet.</Text></View>}
+      {sample && hike.photo && <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View>}
       <View style={s.reviewSection}>
         <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : 'Your review'}</Text>
         <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : 'Your score comes from comparisons within your list.'}</Text>
-        <View style={s.detailRatings}>
-          {sample ? <View style={s.ratingColumn}><Text style={[s.detailScore, hike.sentiment && { color: ratingColors[hike.sentiment].dark }]}>{hike.score.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text><Text style={s.ratingLabel}>{hike.author.split(' ')[0]}’s score</Text><Text style={s.ratingMeaning}>{hike.sentiment}</Text></View> : <View style={s.ratingColumn}>{personalScore === undefined ? <Feather name="lock" size={26} color={colors.green} /> : <Text style={[s.detailScore, hike.sentiment && { color: ratingColors[hike.sentiment].dark }]}>{personalScore.toFixed(1)}<Text style={s.outOf}> / 10</Text></Text>}<Text style={s.ratingLabel}>Your personal score</Text><Text style={s.ratingMeaning}>{personalScore === undefined ? 'Revealed after seven ranked hikes' : hike.sentiment}</Text></View>}
-          <View style={s.ratingColumn}><Text style={s.detailScore}>{difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.ratingLabel}>Difficulty</Text><Text style={s.ratingMeaning}>{sample ? 'How hard it felt to them' : 'How hard it felt to you'}</Text></View>
-        </View>
-        <Text accessibilityRole="header" style={s.sectionTitle}>Notes</Text>
-        <Text style={s.detailNotes}>{hike.notes || 'No notes added to this hike.'}</Text>
+        <View style={s.review}>{sample
+          ? <ReviewCard hike={hike} score={hike.score} when={hike.when} avatar={<View style={s.avatar}><Text style={s.initials}>{hike.initials}</Text></View>} author={hike.author} ranked={hike.name} />
+          : <ReviewCard hike={hike} score={personalScore} avatar={avatar} author={author} ranked={`${hike.name} #${rank} of ${rankedCount}`}>
+            {!hike.notes && <Text style={[s.notes, s.none]}>No notes added to this hike.</Text>}
+            {hike.photos?.length ? <HikePhotos photos={hike.photos} /> : <Text style={[s.notes, s.none]}>No photos added to this hike yet.</Text>}
+          </ReviewCard>}</View>
       </View>
       {!sample && <Press onPress={() => onEdit(hike)} accessibilityRole="button" accessibilityLabel="Edit this hike" style={s.editButton}><Feather name="edit-2" size={18} color={colors.green} /><Text style={s.editText}>Edit this hike</Text></Press>}
       {sample && <>
@@ -122,40 +138,32 @@ export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, ranked
 }
 
 const s = StyleSheet.create({
-  pill: { minWidth: 52, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center' }, pillText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }, scored: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pill: { minWidth: 52, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center' }, pillText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   feed: { paddingHorizontal: 24, paddingBottom: 24 },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 18 },
   previewText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
-  post: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingTop: 12, paddingBottom: 22, marginBottom: 12 },
-  person: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  post: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingTop: 12, paddingBottom: 8, marginBottom: 12 },
+  person: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   initials: { color: colors.green, fontSize: 14, fontWeight: '600' },
-  personCopy: { flex: 1 }, author: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  time: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  trailHeading: { flexDirection: 'row', gap: 12, alignItems: 'center' }, trailCopy: { flex: 1 },
-  trailName: { fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.3, color: colors.ink },
-  location: { fontSize: 14, color: colors.muted, marginTop: 4 },
-  ratings: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 20, rowGap: 8, marginTop: 15 },
-  rating: { fontSize: 14, color: colors.muted }, score: { color: colors.green, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  reviewText: { color: colors.ink, fontSize: 16, lineHeight: 25, marginTop: 13, marginBottom: 16 },
+  personCopy: { flex: 1 }, bold: { fontWeight: '700' },
+  headline: { fontSize: 17, lineHeight: 23, color: colors.ink }, reviewDetail: { fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 2 }, sentiment: { fontWeight: '600' },
+  score: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }, scoreText: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  notes: { fontSize: 16, lineHeight: 24, color: colors.ink, marginTop: 14 }, none: { color: colors.muted },
+  thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }, thumb: { width: 96, height: 96, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  viewer: { flex: 1, backgroundColor: '#101C16' }, viewerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8, paddingVertical: 8 }, viewerText: { color: colors.white, fontSize: 16 },
+  viewerButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, viewerPhoto: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }, viewerSteps: { flexDirection: 'row', justifyContent: 'center', gap: 40, paddingVertical: 8 },
+  save: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, alignSelf: 'flex-start', marginTop: 6 }, saveText: { color: colors.green, fontSize: 14, fontWeight: '600' },
   photo: { height: 185, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.soft }, largePhoto: { height: 240 },
   photoFallback: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 }, photoStatus: { color: colors.muted, fontSize: 13 },
-  viewDetails: { color: colors.green, fontWeight: '600', fontSize: 14, paddingTop: 16, paddingBottom: 4 },
   end: { textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 20, paddingVertical: 20 },
   detail: { flex: 1 }, navigationBar: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, navigation: { paddingHorizontal: 24, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   back: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }, backText: { color: colors.green, fontSize: 16 },
   navigationTitle: { color: colors.muted, fontSize: 14, flexShrink: 1 }, detailContent: { padding: 24, paddingBottom: 40 },
   detailTitle: { color: colors.ink, fontWeight: '700', fontSize: 30, lineHeight: 36, letterSpacing: -0.4 }, detailLocation: { color: colors.muted, fontSize: 16, marginTop: 7 },
   sampleLabel: { color: colors.muted, fontSize: 13, marginTop: 12 }, detailPhoto: { marginTop: 24 },
-  mainPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  thumbs: { flexDirection: 'row', gap: 8, marginTop: 8 }, thumb: { flex: 1, maxWidth: 88, aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, thumbShown: { borderColor: colors.green },
   caption: { color: colors.muted, fontSize: 13, marginTop: 8 },
-  noPhoto: { backgroundColor: colors.soft, padding: 24, gap: 12, alignItems: 'center', marginTop: 24, borderRadius: 12 }, noPhotoText: { color: colors.muted, fontSize: 14 },
-  reviewSection: { paddingTop: 30 }, sectionTitle: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 }, sectionHelp: { color: colors.muted, fontSize: 14, marginTop: 6 },
-  detailRatings: { flexDirection: 'row', flexWrap: 'wrap', gap: 24, paddingVertical: 24, marginBottom: 24, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  ratingColumn: { flex: 1, minWidth: 105 }, detailScore: { fontSize: 30, fontWeight: '600', color: colors.green, fontVariant: ['tabular-nums'] }, outOf: { fontSize: 16, fontWeight: '400', color: colors.muted },
-  ratingLabel: { fontSize: 15, fontWeight: '600', color: colors.ink, marginTop: 5 }, ratingMeaning: { fontSize: 13, color: colors.muted, marginTop: 5 },
-  detailNotes: { color: colors.ink, fontSize: 17, lineHeight: 27, marginTop: 12 },
+  reviewSection: { paddingTop: 30 }, review: { marginTop: 20 }, sectionTitle: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 }, sectionHelp: { color: colors.muted, fontSize: 14, marginTop: 6 },
   logButton: { backgroundColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   editButton: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, editText: { color: colors.green, fontSize: 16, fontWeight: '600' },
   logText: { color: colors.white, fontSize: 16, fontWeight: '600' }, logHelp: { color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, marginTop: 12 },

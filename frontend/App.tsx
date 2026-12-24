@@ -10,6 +10,7 @@ import { NewHike } from './src/journal';
 import { useJournal } from './src/useJournal';
 import { LogHikeSheet } from './src/LogHikeSheet';
 import { Trail } from './src/hikeSearch';
+import { ProfilePhoto } from './src/ProfilePhoto';
 import { YourLists } from './src/YourLists';
 import { personalScore } from './src/ranking';
 import { colors, HikeDetails, Press } from './src/HikeScreens';
@@ -60,7 +61,7 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings && !account} />}
           <View style={s.flex}>
-            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={hikes.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (account || settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
