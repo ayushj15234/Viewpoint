@@ -24,7 +24,7 @@ export function YourLists({ hikes, saved, onOpen }: { hikes: Hike[]; saved: Hike
     <Text style={s.help}>{matches.length} {matches.length === 1 ? 'hike' : 'hikes'} · Filters apply automatically. Missing details are excluded when that filter is active.</Text>
     {matches.map(hike => { const score = personalScore(hike.id, hikes); return <Press key={hike.id} accessibilityRole="button" onPress={() => onOpen(hike)} style={s.row}><View style={{ flex: 1 }}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.durationMinutes !== undefined ? `${hike.durationMinutes} min` : 'Duration not added'} · {hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : 'Length not added'}</Text>{hike.hikedOn && <Text style={s.help}>Hiked {formatDate(hike.hikedOn)}</Text>}</View>{source === 'Ranked' && score !== undefined ? <ScorePill score={score} sentiment={hike.sentiment} /> : <Text style={s.score}>{source === 'Ranked' ? 'Locked' : 'Saved'}</Text>}</Press>; })}
     {!matches.length && <Text style={s.empty}>No hikes match yet. Add a hike, save one from the feed, or loosen your filters.</Text>}
-    <Text style={s.help}>Your lists and rankings are saved on this device.</Text>
+    <Text style={s.help}>Your lists and rankings are saved automatically.</Text>
   </ScrollView>;
 }
 const s = StyleSheet.create({

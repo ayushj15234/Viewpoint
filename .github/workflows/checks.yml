@@ -26,3 +26,33 @@ jobs:
       - run: npm install --no-save playwright@1.66.1
       - run: npx playwright install --with-deps chromium
       - run: npm run test:web
+
+  # Runs the database on the test machine, so nothing here touches the real one.
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Start the database and sign-in
+        working-directory: backend
+        run: npx --yes supabase@3.8.0 start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,postgres-meta,supavisor
+      - name: Test the access rules
+        working-directory: backend
+        run: psql -v ON_ERROR_STOP=1 -q postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/access_rules.sql
+      # This key is the same on every computer and only opens the local database.
+      - run: npx expo export --platform web
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      - run: npm install --no-save playwright@1.66.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:accounts

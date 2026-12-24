@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json.schemastore.org/supabase-config.json",
+  // Only for running the database on your own computer. The hosted project keeps its settings in the Supabase dashboard.
+  "project_id": "viewpoint",
+}

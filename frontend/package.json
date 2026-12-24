@@ -4,6 +4,7 @@
   "main": "index.ts",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
+    "@supabase/supabase-js": "2.121.0",
     "expo": "~58.0.20",
     "expo-font": "~58.0.10",
     "expo-sqlite": "~58.0.20",
@@ -25,8 +26,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/ranking.cjs && node tests/native-text.cjs",
-    "test:web": "node tests/browser.cjs"
+    "test": "node tests/ranking.cjs && node tests/sync.cjs && node tests/native-text.cjs",
+    "test:web": "node tests/browser.cjs",
+    "test:accounts": "node tests/browser.cjs account-flows.js"
   },
   "private": true
 }

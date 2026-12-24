@@ -9,6 +9,7 @@ export type Hike = {
   lengthMiles?: number;
   hikedOn?: string; // YYYY-MM-DD, with no time, so it never shifts between time zones
   sentiment?: 'Loved it' | 'It was okay' | 'Not for me';
+  rankOrder?: number; // Place among an account's hikes with the same rating. Hikes kept only on this device have none.
 };
 
 export type FriendReview = Hike & { author: string; initials: string; when: string; score: number };

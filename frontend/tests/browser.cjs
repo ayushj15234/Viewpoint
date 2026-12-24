@@ -1,4 +1,4 @@
-// Serves the exported web app on port 8095 and runs current-flows.js against it in Chromium.
+// Serves the exported web app on port 8095 and runs a flow file against it in Chromium: current-flows.js unless another is named.
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -17,8 +17,8 @@ function serve(request, response) {
 async function main() {
   if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('No web build found. Run: npx expo export --platform web');
   const { chromium } = require('playwright');
-  // current-flows.js is a single function expression, the format playwright-cli run-code expects.
-  const flow = (0, eval)(`(${fs.readFileSync(path.join(__dirname, 'current-flows.js'), 'utf8')})`);
+  // A flow file is a single function expression, the format playwright-cli run-code expects.
+  const flow = (0, eval)(`(${fs.readFileSync(path.join(__dirname, process.argv[2] ?? 'current-flows.js'), 'utf8')})`);
   const server = http.createServer(serve);
   await new Promise((resolve, reject) => server.once('error', reject).listen(8095, resolve));
   const browser = await chromium.launch();

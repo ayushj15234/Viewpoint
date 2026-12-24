@@ -1,0 +1,100 @@
+-- Signs in as different people and checks what the database lets each of them do.
+-- Everything is undone at the end. An error means a rule is broken.
+begin;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-00000000000a', 'owner@example.test', '{"display_name": "  Owner "}'),
+  ('00000000-0000-4000-8000-00000000000b', 'stranger@example.test', '{"full_name": "Stranger"}'),
+  ('00000000-0000-4000-8000-00000000000c', 'pending@example.test', '{}'),
+  ('00000000-0000-4000-8000-00000000000d', 'follower@example.test', null);
+
+-- Runs a statement as one person (or as a signed-out visitor) and compares the number of rows it touched.
+-- 'denied' means the database must refuse it.
+create function pg_temp.check_as(person text, expected text, statement text) returns void language plpgsql as $$
+declare
+  ids constant jsonb := '{"owner": "a", "stranger": "b", "pending": "c", "follower": "d"}';
+  touched bigint;
+  result text;
+begin
+  perform set_config('request.jwt.claims', case when person = 'visitor' then '{"role": "anon"}'
+    else jsonb_build_object('role', 'authenticated', 'sub', '00000000-0000-4000-8000-00000000000' || (ids ->> person))::text end, true);
+  perform set_config('role', case when person = 'visitor' then 'anon' else 'authenticated' end, true);
+  begin
+    execute statement;
+    get diagnostics touched = row_count;
+    result := touched::text;
+  exception when insufficient_privilege then
+    result := 'denied';
+  end;
+  perform set_config('role', 'none', true);
+  if result <> expected then
+    raise exception '% expected % but got %: %', person, expected, result, statement;
+  end if;
+end $$;
+
+do $$
+declare
+  owner constant text := '''00000000-0000-4000-8000-00000000000a''';
+  stranger constant text := '''00000000-0000-4000-8000-00000000000b''';
+  follower constant text := '''00000000-0000-4000-8000-00000000000d''';
+  hike constant text := '''10000000-0000-4000-8000-000000000001''';
+  add_hike constant text := 'insert into public.hikes (id, user_id, name, difficulty, sentiment, rank_order) values (%s, %s, ''Mount Si'', 3, ''Loved it'', 0)';
+  person text;
+begin
+  if (select string_agg(display_name, ',' order by id) from public.profiles where id::text like '00000000-0000-4000-8000-%') <> 'Owner,Stranger,Hiker,Hiker' then
+    raise exception 'Sign-up creates a profile with a name and never uses the email';
+  end if;
+
+  -- The owner logs a hike and can fix it, but never delete it or hand it to someone else.
+  perform pg_temp.check_as('owner', '1', format(add_hike, hike, owner));
+  perform pg_temp.check_as('owner', '1', 'select * from public.hikes');
+  perform pg_temp.check_as('owner', '1', 'update public.hikes set notes = ''Foggy''');
+  perform pg_temp.check_as('owner', 'denied', 'delete from public.hikes');
+  perform pg_temp.check_as('owner', 'denied', 'truncate public.hikes');
+  perform pg_temp.check_as('owner', 'denied', 'update public.hikes set user_id = ' || stranger);
+
+  -- Follow requests start as pending, and nobody can accept their own or send one for someone else.
+  perform pg_temp.check_as('pending', '1', 'insert into public.follows (followed_id) values (' || owner || ')');
+  perform pg_temp.check_as('pending', '0', 'update public.follows set status = ''accepted''');
+  perform pg_temp.check_as('follower', 'denied', 'insert into public.follows (followed_id, status) values (' || owner || ', ''accepted'')');
+  perform pg_temp.check_as('stranger', 'denied', format('insert into public.follows (follower_id, followed_id) values (%s, %s)', owner, stranger));
+  perform pg_temp.check_as('follower', '1', 'insert into public.follows (followed_id) values (' || owner || ')');
+  perform pg_temp.check_as('follower', '0', 'select * from public.hikes');
+  perform pg_temp.check_as('stranger', '0', 'update public.follows set status = ''accepted''');
+  perform pg_temp.check_as('stranger', '0', 'select * from public.follows');
+  perform pg_temp.check_as('owner', '1', 'update public.follows set status = ''accepted'' where follower_id = ' || follower);
+  perform pg_temp.check_as('owner', 'denied', 'update public.follows set follower_id = ' || stranger);
+
+  -- Only the accepted follower sees the hike. Following is one-way.
+  perform pg_temp.check_as('follower', '1', 'select * from public.hikes');
+  perform pg_temp.check_as('pending', '0', 'select * from public.hikes');
+  perform pg_temp.check_as('stranger', '0', 'select * from public.hikes');
+  perform pg_temp.check_as('visitor', 'denied', 'select * from public.hikes');
+  perform pg_temp.check_as('follower', '1', format(add_hike, 'gen_random_uuid()', follower));
+  perform pg_temp.check_as('owner', '1', 'select * from public.hikes');
+
+  -- Nobody can change the owner's hike, delete it, overwrite it by reusing its id, or log one in the owner's name.
+  foreach person in array array['follower', 'pending', 'stranger'] loop
+    perform pg_temp.check_as(person, '0', 'update public.hikes set notes = ''Changed'' where id = ' || hike);
+    perform pg_temp.check_as(person, 'denied', 'delete from public.hikes where id = ' || hike);
+    perform pg_temp.check_as(person, 'denied', format(add_hike, 'gen_random_uuid()', owner));
+    perform pg_temp.check_as(person, 'denied', format(add_hike, hike, 'auth.uid()') || ' on conflict (id) do update set name = ''Taken'', user_id = auth.uid()');
+    perform pg_temp.check_as(person, '1', 'select * from public.profiles');
+    perform pg_temp.check_as(person, '0', 'update public.profiles set display_name = ''Changed'' where id = ' || owner);
+  end loop;
+  perform pg_temp.check_as('visitor', 'denied', format(add_hike, 'gen_random_uuid()', owner));
+  perform pg_temp.check_as('visitor', 'denied', 'update public.hikes set notes = ''Changed''');
+  perform pg_temp.check_as('visitor', 'denied', 'delete from public.hikes');
+  perform pg_temp.check_as('visitor', 'denied', 'select * from public.profiles');
+  perform pg_temp.check_as('visitor', 'denied', 'select * from public.follows');
+
+  -- Removing a follower ends their access at once.
+  perform pg_temp.check_as('owner', '1', 'delete from public.follows where follower_id = ' || follower);
+  perform pg_temp.check_as('follower', '0', 'select * from public.hikes where id = ' || hike);
+
+  if exists (select from pg_tables where schemaname = 'public' and not rowsecurity) then
+    raise exception 'A table is missing row level security';
+  end if;
+end $$;
+
+rollback;

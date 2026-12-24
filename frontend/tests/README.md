@@ -9,7 +9,7 @@ npm run typecheck
 npm test
 ```
 
-`ranking.cjs` covers scores, comparisons, edits, list filters, dates and reading saved data. `native-text.cjs` catches loose text that would crash on a phone but not in a browser.
+`ranking.cjs` covers scores, comparisons, edits, list filters, dates and reading saved data. `sync.cjs` plays out devices sharing one account: bringing hikes in, retries and ranking on two at once. `native-text.cjs` catches loose text that would crash on a phone but not in a browser.
 
 ## Browser test
 
@@ -28,3 +28,16 @@ npm run test:web
 ```
 
 `current-flows.js` covers the sample feed, missing photos, the hike search, the log form, comparisons, the seven-hike score unlock, editing, filters, settings, saving across a refresh and two tabs, a 320px screen and the laptop layout. Sample photos are blocked and the hike search is faked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.
+
+## Account test
+
+This runs sign-up, sign-in and saving against a real copy of the database on your own computer. It needs [Docker](https://www.docker.com/) and `psql`, and never touches the live database. Start the copy from `backend/`, then test the access rules:
+
+```bash
+npx supabase@3.8.0 start
+psql -v ON_ERROR_STOP=1 -q postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/access_rules.sql
+```
+
+`access_rules.sql` signs in as an owner, a stranger, a pending follower, an accepted follower and a signed-out visitor, and checks what each can read, change and delete.
+
+Then, in `frontend/`, build the app with `EXPO_PUBLIC_SUPABASE_URL` set to `http://127.0.0.1:54321` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` set to the publishable key that `npx supabase@3.8.0 status` prints, and run `npm run test:accounts`. Build again without them before you use `dist` for anything else.

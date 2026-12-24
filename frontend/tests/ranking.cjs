@@ -71,10 +71,10 @@ for (const text of ['', '2026-02-29', '2026-13-01', '2026-1-5', '12/23/2026', '0
 assert.equal(formatDate('2026-03-01'), 'Mar 1, 2026');
 assert.equal(today(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
 const { parseJournal, serializeJournal } = require('../src/journal.ts');
-const journal = { hikes: [{ ...hike('b'), hikedOn: '2026-12-01' }, hike('a')], saved: ['sample-lake'] };
+const journal = { hikes: [{ ...hike('b'), hikedOn: '2026-12-01' }, hike('a')], saved: ['sample-lake'], unsent: [] };
 assert.deepEqual(parseJournal(serializeJournal(journal)), { ...journal, complete: true });
-assert.deepEqual(parseJournal(null), { hikes: [], saved: [], complete: true });
+assert.deepEqual(parseJournal(null), { hikes: [], saved: [], unsent: [], complete: true });
 for (const text of ['', '{oops', 'null', '[]', '{"version":2,"hikes":[],"saved":[]}', '{"version":1,"hikes":{}}']) assert.equal(parseJournal(text).complete, false, text);
 const damaged = JSON.stringify({ version: 1, hikes: [hike('a'), null, { ...hike('b'), difficulty: 9 }, { ...hike('c'), hikedOn: 'soon' }], saved: ['x', 3] });
-assert.deepEqual(parseJournal(damaged), { hikes: [hike('a')], saved: ['x'], complete: false });
+assert.deepEqual(parseJournal(damaged), { hikes: [hike('a')], saved: ['x'], unsent: [], complete: false });
 console.log('Ranking, seven-hike unlock, insertion boundaries, edits, number entry, dates, saved data, trail search results, and combined filters passed.');
