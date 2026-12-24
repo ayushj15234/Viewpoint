@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { difficultyLabels, formatDate, friendReviews, FriendReview, Hike } from './hikes';
+import { difficultyLabels, formatDate, formatDuration, friendReviews, FriendReview, Hike } from './hikes';
 
 export const colors = {
   green: '#173F32', cream: '#FAF8F1', ink: '#20382C', muted: '#5F6E63',
@@ -79,7 +79,7 @@ export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, ranked
     </View></View>
     <ScrollView contentContainerStyle={[page, s.detailContent]}>
       <Text accessibilityRole="header" style={s.detailTitle}>{hike.name}</Text>
-      {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? `${hike.durationMinutes} min` : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
+      {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
       {hike.hikedOn && <Text style={s.detailLocation}>Hiked {formatDate(hike.hikedOn)}</Text>}
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
       {hike.photo ? <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View> : <View style={s.noPhoto}><Feather name="camera" size={24} color={colors.muted} /><Text style={s.noPhotoText}>No photos added to this hike yet.</Text></View>}

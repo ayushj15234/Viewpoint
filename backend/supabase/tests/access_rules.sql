@@ -79,7 +79,7 @@ begin
     perform pg_temp.check_as(person, 'denied', 'delete from public.hikes where id = ' || hike);
     perform pg_temp.check_as(person, 'denied', format(add_hike, 'gen_random_uuid()', owner));
     perform pg_temp.check_as(person, 'denied', format(add_hike, hike, 'auth.uid()') || ' on conflict (id) do update set name = ''Taken'', user_id = auth.uid()');
-    perform pg_temp.check_as(person, '1', 'select * from public.profiles');
+    perform pg_temp.check_as(person, '1', 'select display_name, bio, photo_path from public.profiles where id = ' || owner);
     perform pg_temp.check_as(person, '0', 'update public.profiles set display_name = ''Changed'' where id = ' || owner);
   end loop;
   perform pg_temp.check_as('visitor', 'denied', format(add_hike, 'gen_random_uuid()', owner));
@@ -87,6 +87,24 @@ begin
   perform pg_temp.check_as('visitor', 'denied', 'delete from public.hikes');
   perform pg_temp.check_as('visitor', 'denied', 'select * from public.profiles');
   perform pg_temp.check_as('visitor', 'denied', 'select * from public.follows');
+
+  -- Profile photos: signed-in people see them, and only the owner can add or remove their own.
+  perform set_config('storage.allow_delete_query', 'true', true);
+  perform pg_temp.check_as('owner', '1', 'insert into storage.objects (bucket_id, name) values (''avatars'', auth.uid() || ''/1.jpg'')');
+  perform pg_temp.check_as('owner', '1', 'update public.profiles set bio = ''Hi'', photo_path = id || ''/1.jpg'' where id = auth.uid()');
+  perform pg_temp.check_as('stranger', '1', 'select * from storage.objects where bucket_id = ''avatars'' and name like ' || quote_literal(btrim(owner, '''') || '/%'));
+  perform pg_temp.check_as('stranger', 'denied', 'insert into storage.objects (bucket_id, name) values (''avatars'', ' || quote_literal(btrim(owner, '''') || '/2.jpg') || ')');
+  perform pg_temp.check_as('stranger', '0', 'update storage.objects set name = ''x'' where bucket_id = ''avatars''');
+  perform pg_temp.check_as('stranger', '0', 'delete from storage.objects where bucket_id = ''avatars''');
+  perform pg_temp.check_as('visitor', '0', 'select * from storage.objects');
+  perform pg_temp.check_as('visitor', 'denied', 'insert into storage.objects (bucket_id, name) values (''avatars'', ''x/1.jpg'')');
+  perform pg_temp.check_as('owner', '1', 'delete from storage.objects where bucket_id = ''avatars'' and name = auth.uid() || ''/1.jpg''');
+  begin
+    perform pg_temp.check_as('stranger', '1', 'update public.profiles set photo_path = ' || quote_literal(btrim(owner, '''') || '/1.jpg') || ' where id = auth.uid()');
+    raise exception 'A profile can point at someone else''s photo';
+  exception when check_violation then
+    perform set_config('role', 'none', true);
+  end;
 
   -- Removing a follower ends their access at once.
   perform pg_temp.check_as('owner', '1', 'delete from public.follows where follower_id = ' || follower);

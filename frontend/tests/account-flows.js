@@ -47,7 +47,7 @@ async page => {
         await button('Create account').click();
       },
       async signOut() {
-        await this.openAccount(/Account Your name/);
+        await this.openAccount(/Account Photo, name/);
         await button('Sign out').click();
         await tab.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
         await button('Back').click();
@@ -137,12 +137,71 @@ async page => {
   await phone.openTab('Your rankings');
   await phone.button('Rank 1: Mailbox Peak').waitFor();
 
-  // A name change is saved.
-  await laptop.openAccount(/Account Your name/);
+  // A name, bio and photo are saved, and the other device shows them.
+  await laptop.openAccount(/Account Photo, name/);
   await laptop.field('Your name').fill('Ana M');
-  await laptop.button('Save name').click();
+  await laptop.field('Bio').fill('Lakes first, summits second');
+  // A wide photo with a note hidden in its file, the way phones hide where it was taken.
+  const plain = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
+    const draw = canvas.getContext('2d');
+    draw.fillStyle = '#7fb3d5'; draw.fillRect(0, 0, 1600, 900);
+    draw.fillStyle = '#2f5d46'; draw.beginPath(); draw.moveTo(350, 900); draw.lineTo(800, 200); draw.lineTo(1250, 900); draw.fill();
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }), 'base64');
+  const secret = Buffer.from('Exif\0\0GPS 47.4884 -121.7231');
+  const tagged = Buffer.concat([plain.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, secret.length + 2]), secret, plain.subarray(2)]);
+  const choose = async (name, file) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), laptop.button(name).click()]);
+    await chooser.setFiles(file);
+  };
+  const photoOf = person => person.tab.getByRole('img', { name: 'Your profile photo' }).filter({ visible: true }).first().getAttribute('src');
+  const upload = page.waitForRequest(request => request.method() === 'POST' && request.url().includes('/object/avatars/'));
+  await choose('Add a photo', { name: 'peak.jpg', mimeType: 'image/jpeg', buffer: tagged });
+  await laptop.button('Change photo').waitFor();
+  check(await laptop.field('Bio').inputValue() === 'Lakes first, summits second', 'Saving a photo keeps what is being typed');
+  await laptop.button('Save profile').click();
+  await laptop.shown('Profile saved.');
+  const firstPhoto = await photoOf(laptop);
+  const stored = await (await page.request.get(firstPhoto)).body();
+  check(tagged.includes('GPS') && !stored.includes('GPS') && !stored.includes('Exif'), 'The stored photo has no hidden details');
+  const size = await page.evaluate(async src => { const photo = await createImageBitmap(await (await fetch(src)).blob()); return [photo.width, photo.height].join(); }, firstPhoto);
+  check(size === '512,512' && stored.length < 512 * 1024, `The stored photo is small and square: ${size}, ${stored.length} bytes`);
+  check((await page.request.get(firstPhoto.split('?')[0])).status() >= 400, 'The photo does not open without its temporary link');
   await laptop.button('Back').click();
   await laptop.shown('Ana M');
+  await laptop.shown('Lakes first, summits second');
+  await phone.tab.reload();
+  await phone.openTab('Profile');
+  await phone.shown('Lakes first, summits second');
+  check((await photoOf(phone)).includes('/avatars/'), 'The photo reaches the other device');
+
+  // Someone else signed in can see the profile, but can't change it or its photo.
+  const { authorization, apikey } = await (await upload).allHeaders();
+  const other = await (await page.request.post(`${database}/auth/v1/signup`, { headers: { apikey }, data: { email: `eve-${stamp}@example.com`, password } })).json();
+  const asEve = { apikey, authorization: `Bearer ${other.access_token}` };
+  const seen = await (await page.request.get(`${database}/rest/v1/profiles?display_name=eq.Ana M&bio=eq.Lakes first, summits second&select=*&order=created_at.desc&limit=1`, { headers: asEve })).json();
+  check(seen.length === 1 && !JSON.stringify(seen).includes('@'), 'Others see a profile without its email');
+  const photoUrl = `${database}/storage/v1/object/avatars/${seen[0].photo_path}`;
+  check((await page.request.get(photoUrl, { headers: asEve })).ok(), 'Others see the photo');
+  await page.request.delete(photoUrl, { headers: asEve });
+  check((await page.request.get(photoUrl, { headers: asEve })).ok(), 'Others can’t delete the photo');
+  check(!(await page.request.post(photoUrl.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...asEve, 'content-type': 'image/jpeg' }, data: stored })).ok(), 'Others can’t add a photo to this person’s folder');
+  check((await (await page.request.patch(`${database}/rest/v1/profiles?id=eq.${seen[0].id}`, { headers: { ...asEve, prefer: 'return=representation' }, data: { bio: 'x' } })).json()).length === 0, 'Others can’t change the bio');
+  const own = { apikey, authorization };
+  check(!(await page.request.post(photoUrl.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...own, 'content-type': 'text/html' }, data: '<p>' })).ok(), 'Only JPEGs are accepted');
+  check(!(await page.request.post(photoUrl.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...own, 'content-type': 'image/jpeg' }, data: Buffer.alloc(600 * 1024) })).ok(), 'Big files are refused');
+
+  // A file that isn't a photo is explained, a new photo replaces the old file, and a photo can be removed.
+  await laptop.openAccount(/Account Photo, name/);
+  await choose('Change photo', { name: 'fake.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') });
+  await laptop.shown('That photo couldn’t be opened. Try a JPEG or PNG.');
+  await choose('Change photo', { name: 'peak.jpg', mimeType: 'image/jpeg', buffer: plain });
+  await page.waitForFunction(old => { const photo = document.querySelector('[aria-label="Your profile photo"] img, img[alt="Your profile photo"]'); return photo && photo.src !== old; }, firstPhoto);
+  await laptop.button('Remove photo').click();
+  await laptop.button('Add a photo').waitFor();
+  check(!(await page.request.get(photoUrl, { headers: own })).ok(), 'The old file is gone');
+  await laptop.button('Back').click();
 
   // Signing out hides the hikes. The next person in this browser sees none of them, on screen or in storage.
   await laptop.signOut();
@@ -180,6 +239,41 @@ async page => {
   await page.goto(`${site}/?code=from-another-browser`);
   await laptop.shown('Sign-in didn’t finish here. If you just confirmed your email, sign in below.');
 
+  // On the live address, Google's own button is used, so Google shows that address. Its script and answer are faked here.
+  const live = 'https://viewpoint-kohl.vercel.app';
+  const visitor = await prepare(await (await page.context().browser().newContext()).newPage());
+  await visitor.tab.route(`${live}/**`, async route => {
+    const file = await page.request.get(route.request().url().replace(live, site));
+    await route.fulfill({ status: 200, headers: { 'content-type': file.headers()['content-type'] }, body: await file.body() });
+  });
+  await visitor.tab.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: `
+    let options;
+    window.google = { accounts: { id: {
+      initialize: given => { options = given; },
+      renderButton: parent => { const button = document.createElement('button'); button.textContent = 'Official Google button'; button.onclick = () => options.callback({ credential: 'nonce:' + options.nonce }); parent.append(button); },
+    } } };` }));
+  const session = await (await page.request.post(`${database}/auth/v1/token?grant_type=password`, { headers: { apikey }, data: { email: people.ana, password } })).json();
+  let answer;
+  await visitor.tab.route(`${database}/auth/v1/token?grant_type=id_token`, route => {
+    answer = route.request().postDataJSON();
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: session });
+  });
+  await visitor.tab.goto(live);
+  await visitor.openAccount(/Sign in or create an account/);
+  await visitor.button('Official Google button').waitFor();
+  check(!(await visitor.button('Continue with Google').isVisible()), 'Only one Google button shows');
+  await visitor.button('Official Google button').click();
+  await visitor.tab.getByRole('heading', { name: 'Your account', exact: true }).waitFor();
+  const hashed = await page.evaluate(async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(byte => byte.toString(16).padStart(2, '0')).join(''), answer.nonce);
+  check(answer.provider === 'google' && answer.id_token === `nonce:${hashed}`, 'Google’s answer goes to Supabase with the matching one-time code');
+  // When Google's script is blocked, the older button still works.
+  await visitor.signOut();
+  await visitor.tab.unroute('https://accounts.google.com/gsi/client');
+  await visitor.tab.route('https://accounts.google.com/**', route => route.abort());
+  await visitor.tab.reload();
+  await visitor.openAccount(/Sign in or create an account/);
+  await visitor.button('Continue with Google').waitFor();
+
   // Small and large screens.
   await page.setViewportSize({ width: 320, height: 700 });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The account page fits a small phone');
@@ -187,5 +281,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, two tabs, Google redirect' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, two tabs, bio and photo, other people’s access to them, both Google buttons' };
 }

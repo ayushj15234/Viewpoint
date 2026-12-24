@@ -44,7 +44,7 @@ jobs:
       - run: npm ci
       - name: Start the database and sign-in
         working-directory: backend
-        run: npx --yes supabase@3.8.0 start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,postgres-meta,supavisor
+        run: npx --yes supabase@3.8.0 start -x realtime,imgproxy,edge-runtime,logflare,vector,studio,postgres-meta,supavisor
       - name: Test the access rules
         working-directory: backend
         run: psql -v ON_ERROR_STOP=1 -q postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/access_rules.sql

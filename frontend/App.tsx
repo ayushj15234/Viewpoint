@@ -18,7 +18,7 @@ import { RankingsScreen, ProfileScreen } from './src/PersonalScreens';
 import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
 
 export default function App() {
-  const { user, problem: accountProblem, saveName } = useAccount();
+  const { user, profile, problem: accountProblem, loadProfile, saveDetails, savePhoto } = useAccount();
   const { hikes, saved, problem, unsent, unreachable, retry, addHike, updateHike, toggleSaved } = useJournal(user?.id);
   const status = !user ? 'Saved on this device · Not signed in' : unreachable ? 'Can’t reach your account right now' : unsent ? 'Saving to your account…' : 'Saved to your account';
   const [tab, setTab] = useState<Tab>('Friends');
@@ -60,12 +60,12 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings && !account} />}
           <View style={s.flex}>
-            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} saveName={saveName} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails hike={selectedHike} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (account || settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
               <View style={[s.flex, wide && s.wideScreen]}>
-                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={hikes} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen name={user?.name} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={hikes} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={hikes} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={hikes} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={hikes} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={hikes} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
               </View>
               {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} />}
             </View>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { newId } from './journal';
 import { returnedFromSignIn, signInWasRefused, storedUser, supabase } from './supabase';
 
 export { returnedFromSignIn };
@@ -36,15 +37,22 @@ export const signOut = () => supabase.auth.signOut({ scope: 'local' }); // Other
 export async function signInWithGoogle(): Promise<Result> {
   return result((await supabase.auth.signInWithOAuth({ provider: 'google', options: { ...backHere('redirectTo') } })).error);
 }
+export const signInWithGoogleToken = async (token: string, nonce: string) => result((await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })).error);
+
 // The slash matters: Supabase's redirect list doesn't match an address without it.
 function backHere(option = 'emailRedirectTo') {
   return typeof window === 'undefined' || !window.location ? {} : { [option]: `${window.location.origin}/` };
 }
 
+const FIELDS = 'display_name, bio, photo_path';
+export type Profile = { name: string; bio: string; photo?: string };
+
 export function useAccount() {
   const [user, setUser] = useState(storedUser);
-  const [name, setName] = useState<string>();
+  const [profile, setProfile] = useState<Profile>();
   const [problem, setProblem] = useState(signInWasRefused ? 'Google sign-in didn’t finish. Try again, or use your email.' : undefined);
+  const photoPath = useRef<string | null>(null);
+  const owner = useRef(user?.id);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -61,21 +69,50 @@ export function useAccount() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  async function show(id: string, row: { display_name: string; bio: string; photo_path: string | null }) {
+    // The photo is private, so it needs a link that stops working after a day.
+    const link = row.photo_path ? await supabase.storage.from('avatars').createSignedUrl(row.photo_path, 86400) : undefined;
+    if (owner.current !== id) return;
+    photoPath.current = row.photo_path;
+    setProfile({ name: row.display_name, bio: row.bio, photo: link?.data?.signedUrl });
+  }
+  async function loadProfile() {
+    const id = owner.current;
+    if (!id) return;
+    const { data } = await supabase.from('profiles').select(FIELDS).eq('id', id).maybeSingle();
+    if (data) await show(id, data);
+  }
   useEffect(() => {
-    setName(undefined);
-    if (!user) return;
-    let current = true;
-    supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle().then(({ data }) => { if (current && data) setName(data.display_name); });
-    return () => { current = false; };
+    owner.current = user?.id;
+    setProfile(undefined);
+    loadProfile();
   }, [user?.id]);
 
-  async function saveName(next: string): Promise<Result> {
-    if (!user) return {};
-    const { data, error } = await supabase.from('profiles').update({ display_name: next }).eq('id', user.id).select('display_name').maybeSingle();
-    if (error || !data) return { error: 'Your name couldn’t be saved. Check your connection and try again.' };
-    setName(data.display_name);
-    return { notice: 'Name saved.' };
+  async function saveProfile(changes: { display_name?: string; bio?: string; photo_path?: string | null }): Promise<boolean> {
+    const id = owner.current;
+    if (!id) return false;
+    const { data, error } = await supabase.from('profiles').update(changes).eq('id', id).select(FIELDS).maybeSingle();
+    if (error || !data) return false;
+    await show(id, data);
+    return true;
+  }
+  // Every photo gets a new name, so no device keeps showing an old one. The old file is removed last.
+  async function savePhoto(photo: ArrayBuffer | null): Promise<Result> {
+    const failed = { error: 'Your photo couldn’t be saved. Check your connection and try again.' };
+    const old = photoPath.current;
+    const photos = supabase.storage.from('avatars');
+    const path = photo && `${owner.current}/${newId()}.jpg`;
+    if (path && (await photos.upload(path, photo, { contentType: 'image/jpeg' })).error) return failed;
+    if (!await saveProfile({ photo_path: path })) {
+      if (path) await photos.remove([path]);
+      return failed;
+    }
+    if (old) await photos.remove([old]);
+    return {};
   }
 
-  return { user: user && { id: user.id, email: user.email ?? '', name }, problem, saveName };
+  return {
+    user: user && { id: user.id, email: user.email ?? '' }, profile, problem, loadProfile, savePhoto,
+    saveDetails: async (name: string, bio: string): Promise<Result> => await saveProfile({ display_name: name, bio }) ? { notice: 'Profile saved.' } : { error: 'Your profile couldn’t be saved. Check your connection and try again.' },
+  };
 }

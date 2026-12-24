@@ -33,7 +33,7 @@ The search runs in `backend/hikes.ts` on Vercel and needs a free [Geoapify](http
 
 ## Accounts and the database
 
-Accounts and hikes live in [Supabase](https://supabase.com/), a hosted Postgres database with sign-in built in. `backend/supabase/migrations/` holds the tables and the row level security rules, which decide who can read or change each row. The app talks to Supabase directly with a publishable key, which is meant to be public. Secret keys never go in this repository or the app.
+Accounts and hikes live in [Supabase](https://supabase.com/), a hosted Postgres database with sign-in built in. `backend/supabase/migrations/` holds the tables and the row level security rules, which decide who can read or change each row. The app talks to Supabase directly with a publishable key, which is meant to be public. Secret keys never go in this repository or the app. Profile photos are shrunk on the device, which also removes hidden details such as location, and are kept in private storage.
 
 Hikes are saved on the device first and then sent to the account, so nothing is lost on a bad connection.
 

@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Press, ratingColors, ScorePill } from './HikeScreens';
 import { DateField } from './DateField';
-import { difficultyLabels, formatDate, Hike, positiveNumber, today, validDate } from './hikes';
+import { difficultyLabels, formatDate, formatDuration, Hike, positiveNumber, readDuration, splitMinutes, today, validDate } from './hikes';
 import { comparisonBounds, personalScore } from './ranking';
 import { findHike, NewHike } from './journal';
 import { useWide } from './Navigation';
@@ -23,7 +23,12 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   const [notes, setNotes] = useState(editing?.notes ?? '');
   const [sentiment, setSentiment] = useState(editing?.sentiment);
   const [difficulty, setDifficulty] = useState(editing?.difficulty ?? 0);
-  const [duration, setDuration] = useState(String(editing?.durationMinutes ?? ''));
+  const [initialTime] = useState(() => {
+    if (editing?.durationMinutes === undefined) return { hours: '', minutes: '' };
+    const { hours, minutes } = splitMinutes(editing.durationMinutes);
+    return { hours: hours ? String(hours) : '', minutes: minutes || !hours ? String(minutes) : '' };
+  });
+  const [time, setTime] = useState(initialTime);
   const [length, setLength] = useState(String(editing?.lengthMiles ?? ''));
   const [initialDate] = useState(() => editing ? editing.hikedOn ?? '' : today());
   const [hikedOn, setHikedOn] = useState(initialDate);
@@ -36,6 +41,9 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   const ranked = trail && findHike(others, trail);
   const range = comparisonBounds(others, sentiment);
   const keepsRank = Boolean(editing && sentiment === editing.sentiment);
+  const timeChanged = time.hours.trim() !== initialTime.hours || time.minutes.trim() !== initialTime.minutes;
+  // An untouched time keeps its exact saved value.
+  const duration = timeChanged ? readDuration(time.hours, time.minutes) : editing?.durationMinutes;
   function rate() {
     if (!canContinue) return;
     if (keepsRank) save(); else narrow(range);
@@ -47,7 +55,7 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
     save(next.low);
   }
   function save(rank?: number) {
-    if (trail) onSave({ name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: positiveNumber(duration), lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
+    if (trail) onSave({ name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: duration ?? undefined, lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
   }
   function compare(preferNew: boolean) {
     if (!bounds) return;
@@ -59,7 +67,7 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   }
   function close() {
     const changed = trail?.name !== initialTrail?.name || (trail?.location ?? '') !== (initialTrail?.location ?? '') || notes.trim() !== (editing?.notes ?? '') || sentiment !== editing?.sentiment || difficulty !== (editing?.difficulty ?? 0)
-      || duration.trim() !== String(editing?.durationMinutes ?? '') || length.trim() !== String(editing?.lengthMiles ?? '') || hikedOn !== initialDate;
+      || timeChanged || length.trim() !== String(editing?.lengthMiles ?? '') || hikedOn !== initialDate;
     const question = editing ? 'Discard these edits?' : 'Discard this hike?';
     if (changed) {
       if (Platform.OS === 'web') {
@@ -74,7 +82,7 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   }
   const positive = (value: string) => !value.trim() || positiveNumber(value) !== undefined;
   const dateError = !hikedOn.trim() ? '' : !validDate(hikedOn) ? 'Enter a full date, or clear it.' : hikedOn.trim() > today() ? 'Choose today or an earlier date.' : '';
-  const sizeError = !positive(duration) || !positive(length);
+  const sizeError = duration === null || !positive(length);
   const missing = [!trail?.name.trim() && 'a name', !sentiment && 'how it was', !difficulty && 'how hard it felt'].filter(Boolean);
   const canContinue = Boolean(trail && !ranked && !missing.length && !sizeError && !dateError);
   const comparing = trail && bounds ? others[Math.floor((bounds.low + bounds.high) / 2)] : undefined;
@@ -82,7 +90,7 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   // A section with a mistake stays open, so the reason the button is off is always visible.
   const isOpen = (detail: Detail) => opened.includes(detail) || (detail === 'date' && !!dateError) || (detail === 'size' && sizeError);
   const flip = (detail: Detail) => setOpened(current => current.includes(detail) ? current.filter(item => item !== detail) : [...current, detail]);
-  const size = [positiveNumber(duration) && `${positiveNumber(duration)} min`, positiveNumber(length) && `${positiveNumber(length)} mi`].filter(Boolean).join(' · ');
+  const size = [duration && formatDuration(duration), positiveNumber(length) && `${positiveNumber(length)} mi`].filter(Boolean).join(' · ');
   function detailRow(detail: Detail, label: string, summary: string) {
     return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: isOpen(detail) }} onPress={() => flip(detail)} style={s.detailRow}><Text style={s.detailLabel}>{label}</Text><Text numberOfLines={1} style={s.detailSummary}>{summary}</Text><Feather name={isOpen(detail) ? 'chevron-up' : 'chevron-down'} size={20} color={green} /></Press>;
   }
@@ -128,7 +136,11 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
                 {detailRow('date', 'Date hiked', hikedOn === today() ? 'Today' : formatDate(hikedOn))}
                 {isOpen('date') && <View style={s.field}><DateField label="Date hiked" value={hikedOn} onChange={setHikedOn} style={s.input} />{!!dateError && <Text accessibilityRole="alert" style={s.fieldError}>{dateError}</Text>}</View>}
                 {detailRow('size', 'Time and length', size)}
-                {isOpen('size') && [{ label: 'Duration in minutes', value: duration, change: setDuration }, { label: 'Length in miles', value: length, change: setLength }].map(field => <View key={field.label} style={s.field}><Text style={s.fieldLabel}>{field.label}</Text><TextInput accessibilityLabel={field.label} value={field.value} onChangeText={field.change} keyboardType="decimal-pad" style={s.input} maxLength={8} />{!positive(field.value) && <Text accessibilityRole="alert" style={s.fieldError}>Enter a number greater than 0.</Text>}</View>)}
+                {isOpen('size') && <>
+                  <View style={[s.field, s.time]}>{(['hours', 'minutes'] as const).map(part => <View key={part} style={s.flex}><Text style={s.fieldLabel}>{part === 'hours' ? 'Hours' : 'Minutes'}</Text><TextInput accessibilityLabel={part === 'hours' ? 'Hours' : 'Minutes'} value={time[part]} onChangeText={text => setTime(current => ({ ...current, [part]: text }))} keyboardType="decimal-pad" style={s.input} maxLength={6} /></View>)}</View>
+                  {duration === null && <Text accessibilityRole="alert" style={[s.fieldError, s.timeError]}>Enter a time longer than 0, using numbers.</Text>}
+                  <View style={s.field}><Text style={s.fieldLabel}>Length in miles</Text><TextInput accessibilityLabel="Length in miles" value={length} onChangeText={setLength} keyboardType="decimal-pad" style={s.input} maxLength={8} />{!positive(length) && <Text accessibilityRole="alert" style={s.fieldError}>Enter a number greater than 0.</Text>}</View>
+                </>}
                 {detailRow('notes', 'Notes', notes.trim().split('\n')[0])}
                 {isOpen('notes') && <View style={s.field}><TextInput accessibilityLabel="Hike notes" placeholder="What would you want to remember?" placeholderTextColor={colors.muted} value={notes} onChangeText={setNotes} multiline maxLength={2000} style={[s.input, s.notesInput]} textAlignVertical="top" /></View>}
               </View>
@@ -166,7 +178,7 @@ const s = StyleSheet.create({
   again: { marginTop: 14 },
   details: { paddingBottom: 4 },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, detailLabel: { fontSize: 16, color: colors.ink }, detailSummary: { flex: 1, textAlign: 'right', fontSize: 15, color: colors.muted },
-  field: { marginBottom: 16 }, fieldLabel: { fontSize: 15, color: colors.muted, marginBottom: 6 }, fieldError: { fontSize: 15, lineHeight: 21, color: colors.error, marginTop: 8 },
+  field: { marginBottom: 16 }, time: { flexDirection: 'row', gap: 12 }, timeError: { marginTop: -8, marginBottom: 16 }, fieldLabel: { fontSize: 15, color: colors.muted, marginBottom: 6 }, fieldError: { fontSize: 15, lineHeight: 21, color: colors.error, marginTop: 8 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, fontSize: 17, color: colors.ink, backgroundColor: colors.white, minHeight: 52 }, notesInput: { minHeight: 120 },
   question: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.3, color: colors.ink, textAlign: 'center', marginTop: 8 },
   choices: { flexDirection: 'row', gap: 12 },

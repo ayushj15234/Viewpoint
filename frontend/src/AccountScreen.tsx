@@ -1,23 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
-import { Result, signIn, signInWithGoogle, signOut, signUp } from './account';
+import { Profile, Result, signIn, signOut, signUp } from './account';
+import { GoogleButton } from './GoogleButton';
 import { colors, page, Press } from './HikeScreens';
+import { pickSquarePhoto } from './photo';
+import { ProfilePhoto } from './ProfilePhoto';
 
 const MIN_PASSWORD = 8;
+const MAX_BIO = 150;
 
 function Field({ label, ...input }: { label: string } & TextInputProps) {
   return <View><Text style={s.fieldLabel}>{label}</Text><TextInput accessibilityLabel={label} style={s.input} {...input} /></View>;
 }
 
-type Props = { user?: { id: string; email: string; name?: string }; problem?: string; onDevice: number; status: string; unsent: number; saveName: (name: string) => Promise<Result>; onBack: () => void };
+type Props = { user?: { id: string; email: string }; profile?: Profile; problem?: string; onDevice: number; status: string; unsent: number; loadProfile: () => void; saveDetails: (name: string, bio: string) => Promise<Result>; savePhoto: (photo: ArrayBuffer | null) => Promise<Result>; onBack: () => void };
 
-export function AccountScreen({ user, problem, onDevice, status, unsent, saveName, onBack }: Props) {
+export function AccountScreen({ user, problem, onDevice, onBack, ...account }: Props) {
   return <View style={s.flex}>
     <View style={s.bar}><View style={[page, s.barContent]}><Press accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.back}><Feather name="arrow-left" size={23} color={colors.green} /></Press><Text style={s.barTitle}>Account</Text></View></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[page, s.body]}>
-      {user ? <SignedIn key={`${user.id}${user.name ?? ''}`} user={user} status={status} unsent={unsent} saveName={saveName} /> : <SignedOut problem={problem} onDevice={onDevice} />}
+      {user ? <SignedIn key={`${user.id}${Boolean(account.profile)}`} email={user.email} {...account} /> : <SignedOut problem={problem} onDevice={onDevice} />}
     </ScrollView>
   </View>;
 }
@@ -46,12 +49,12 @@ function SignedOut({ problem, onDevice }: { problem?: string; onDevice: number }
 
   return <>
     <Text accessibilityRole="header" style={s.title}>{creating ? 'Create your account' : 'Sign in'}</Text>
-    <Text style={s.help}>Your hikes are saved to your account, so they’re on every device you sign in to. Only followers you approve will be able to see them, once following is added.</Text>
+    <Text style={s.help}>Your hikes are saved to your account, so they’re on every device you sign in to. Only followers you approve will be able to see them, once following is added. Anyone signed in can see your name, photo and bio.</Text>
     {onDevice > 0 && <Text style={s.help}>{onDevice === 1 ? 'The hike' : `The ${onDevice} hikes`} on this device will move into the account you use here, for good.</Text>}
     <Message error={problem} />
     {/* On phones, coming back from Google needs a set-up that isn't there yet. */}
     {Platform.OS === 'web' && <>
-      <Press accessibilityRole="button" accessibilityLabel="Continue with Google" disabled={busy} onPress={() => run(signInWithGoogle)} style={s.secondary}><FontAwesome5 name="google" size={18} color={colors.green} /><Text style={s.secondaryText}>Continue with Google</Text></Press>
+      <GoogleButton busy={busy} run={run} />
       <Text style={s.or}>or use your email</Text>
     </>}
     {creating && <Field label="Your name" value={name} onChangeText={setName} maxLength={50} autoComplete="name" />}
@@ -64,18 +67,51 @@ function SignedOut({ problem, onDevice }: { problem?: string; onDevice: number }
   </>;
 }
 
-function SignedIn({ user, status, unsent, saveName }: { user: { email: string; name?: string }; status: string; unsent: number; saveName: (name: string) => Promise<Result> }) {
-  const [name, setName] = useState(user.name ?? '');
+type SignedInProps = Omit<Props, 'user' | 'problem' | 'onDevice' | 'onBack'> & { email: string };
+
+function SignedIn({ email, profile, status, unsent, loadProfile, saveDetails, savePhoto }: SignedInProps) {
+  const [name, setName] = useState(profile?.name ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
   const [message, setMessage] = useState<Result>({});
-  const changed = name.trim() !== '' && name.trim() !== user.name;
-  const save = async () => { if (changed) setMessage(await saveName(name.trim())); };
+  const [photoMessage, setPhotoMessage] = useState<Result>({});
+  const [busy, setBusy] = useState(false);
+  // The profile may not have arrived when the app opened, for example offline.
+  useEffect(() => { if (!profile) loadProfile(); }, []);
+  const changed = Boolean(profile && name.trim() && (name.trim() !== profile.name || bio.trim() !== profile.bio));
+  const save = async () => { if (changed) setMessage(await saveDetails(name.trim(), bio.trim())); };
+  async function changePhoto(remove = false) {
+    if (busy) return;
+    setPhotoMessage({});
+    try {
+      const photo = remove ? null : await pickSquarePhoto();
+      if (photo === undefined) return;
+      setBusy(true);
+      setPhotoMessage(await savePhoto(photo));
+    } catch {
+      setPhotoMessage({ error: 'That photo couldn’t be opened. Try a JPEG or PNG.' });
+    } finally {
+      setBusy(false);
+    }
+  }
   return <>
     <Text accessibilityRole="header" style={s.title}>Your account</Text>
-    <Text style={s.help}>Signed in as {user.email}</Text>
+    <Text style={s.help}>Signed in as {email}</Text>
     <Text style={s.help}>{status}</Text>
-    <Field label="Your name" value={name} onChangeText={setName} maxLength={50} autoComplete="name" onSubmitEditing={save} />
-    <Message {...message} />
-    <Press accessibilityRole="button" accessibilityState={{ disabled: !changed }} disabled={!changed} onPress={save} style={[s.primary, !changed && s.disabled]}><Text style={s.primaryText}>Save name</Text></Press>
+    {profile ? <>
+      <View style={s.photoRow}>
+        <ProfilePhoto uri={profile.photo} size={88} />
+        <View style={s.photoButtons}>
+          <Press accessibilityRole="button" disabled={busy} onPress={() => changePhoto()} style={s.photoButton}><Text style={s.linkText}>{busy ? 'Saving…' : profile.photo ? 'Change photo' : 'Add a photo'}</Text></Press>
+          {profile.photo && !busy && <Press accessibilityRole="button" onPress={() => changePhoto(true)} style={s.photoButton}><Text style={s.linkText}>Remove photo</Text></Press>}
+        </View>
+      </View>
+      <Message {...photoMessage} />
+      <Field label="Your name" value={name} onChangeText={setName} maxLength={50} autoComplete="name" />
+      <Field label="Bio" value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline style={[s.input, s.bio]} textAlignVertical="top" placeholder="Where you hike, what you love" placeholderTextColor={colors.muted} />
+      <Text style={s.small}>{bio.length}/{MAX_BIO} · Anyone signed in to Viewpoint can see your name, photo and bio. Your hikes are only for followers you approve.</Text>
+      <Message {...message} />
+      <Press accessibilityRole="button" accessibilityState={{ disabled: !changed }} disabled={!changed} onPress={save} style={[s.primary, !changed && s.disabled]}><Text style={s.primaryText}>Save profile</Text></Press>
+    </> : <Text style={s.help}>Your profile shows here once Viewpoint reaches your account.</Text>}
     {unsent > 0 && <Text style={s.help}>If you sign out now, {unsent === 1 ? '1 hike waits' : `${unsent} hikes wait`} on this device until you sign in here again.</Text>}
     <Press accessibilityRole="button" onPress={() => signOut()} style={s.secondary}><Text style={s.secondaryText}>Sign out</Text></Press>
     <Text style={s.small}>Signing out hides your hikes on this device. They stay in your account.</Text>
@@ -92,6 +128,7 @@ const s = StyleSheet.create({
   error: { fontSize: 15, lineHeight: 21, color: colors.error }, notice: { fontSize: 15, lineHeight: 21, color: colors.green, fontWeight: '600' },
   fieldLabel: { fontSize: 15, color: colors.muted, marginBottom: 6 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, fontSize: 17, color: colors.ink, backgroundColor: colors.white, minHeight: 52 },
+  bio: { minHeight: 96 }, photoRow: { flexDirection: 'row', alignItems: 'center', gap: 20 }, photoButtons: { flex: 1 }, photoButton: { minHeight: 48, justifyContent: 'center' },
   or: { textAlign: 'center', fontSize: 14, color: colors.muted },
   primary: { minHeight: 52, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }, primaryText: { color: colors.white, fontSize: 16, fontWeight: '600' }, disabled: { opacity: 0.45 },
   secondary: { minHeight: 52, borderRadius: 12, borderWidth: 1.5, borderColor: colors.green, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }, secondaryText: { color: colors.green, fontSize: 16, fontWeight: '600' },

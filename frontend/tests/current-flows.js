@@ -108,9 +108,13 @@ async page => {
     await page.getByRole('radio', { name: 'Loved it', exact: true }).click();
     await page.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
     await dialog.getByRole('button', { name: 'Time and length', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('-1');
+    const [hours, minutes] = ['Hours', 'Minutes'].map(name => page.getByRole('textbox', { name, exact: true }));
+    await minutes.fill('-1');
     check(await save.isDisabled(), 'Invalid duration blocked');
-    await page.getByRole('textbox', { name: 'Duration in minutes' }).fill('120');
+    await minutes.fill('0');
+    check(await save.isDisabled(), 'A time of zero is blocked');
+    await hours.fill('1');
+    await minutes.fill('45');
     await page.getByRole('textbox', { name: 'Length in miles' }).fill('4');
     if (i === 7) {
       await dialog.getByRole('button', { name: 'Date hiked', exact: true }).click();

@@ -65,6 +65,11 @@ assert.deepEqual(found('dipsee', place('Dipsea Trail', 'street', undefined, 'Mar
 assert.deepEqual(found('half dome', place('Half Dome', 'amenity', 'natural.mountain.peak', undefined, 'British Columbia', 'ca', 'Canada')), ['Half Dome, British Columbia, Canada']);
 assert.deepEqual(found('precipice', place('Precipice Trail', 'amenity', undefined, 'Hancock County', 'Maine')), ['Precipice Trail, Hancock County, Maine']);
 assert.deepEqual(toggle(toggle(['x'], 'y'), 'x'), ['y']);
+const { splitMinutes, formatDuration, readDuration } = require('../src/hikes.ts');
+assert.deepEqual([45, 60, 135, 90.5, 0.25, 119.999].map(formatDuration), ['45 min', '1 hr', '2 hr 15 min', '1 hr 30.5 min', '0.25 min', '2 hr']);
+assert.deepEqual([['2', '15'], ['', '45'], ['3', ''], ['1.5', ''], ['1,5', '0'], ['', '90'], ['', ' ']].map(([h, m]) => readDuration(h, m)), [135, 45, 180, 90, 90, 90, undefined]);
+for (const [h, m] of [['0', '0'], ['-1', '30'], ['1', 'x'], ['', '-5']]) assert.equal(readDuration(h, m), null, `${h}:${m}`);
+for (let total = 1; total <= 1500; total++) { const { hours, minutes } = splitMinutes(total); assert.equal(readDuration(String(hours), String(minutes)), total); }
 const { validDate, formatDate, today } = require('../src/hikes.ts');
 for (const text of ['2026-12-23', '2024-02-29', '1900-01-01']) assert.ok(validDate(text), text);
 for (const text of ['', '2026-02-29', '2026-13-01', '2026-1-5', '12/23/2026', '0026-12-23', 'incomplete']) assert.ok(!validDate(text), text);

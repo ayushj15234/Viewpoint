@@ -38,6 +38,6 @@ npx supabase@3.8.0 start
 psql -v ON_ERROR_STOP=1 -q postgresql://postgres:postgres@127.0.0.1:54322/postgres -f supabase/tests/access_rules.sql
 ```
 
-`access_rules.sql` signs in as an owner, a stranger, a pending follower, an accepted follower and a signed-out visitor, and checks what each can read, change and delete.
+`access_rules.sql` signs in as an owner, a stranger, a pending follower, an accepted follower and a signed-out visitor, and checks what each can read, change and delete, including profile photos.
 
 Then, in `frontend/`, build the app with `EXPO_PUBLIC_SUPABASE_URL` set to `http://127.0.0.1:54321` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` set to the publishable key that `npx supabase@3.8.0 status` prints, and run `npm run test:accounts`. Build again without them before you use `dist` for anything else.

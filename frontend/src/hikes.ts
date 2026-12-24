@@ -48,6 +48,23 @@ export function positiveNumber(text: string): number | undefined {
   return number > 0 ? number : undefined;
 }
 
+// Durations are stored in minutes, and typed and shown as hours and minutes.
+export function splitMinutes(total: number) {
+  const rounded = Math.round(total * 100) / 100;
+  const hours = Math.floor(rounded / 60);
+  return { hours, minutes: Math.round((rounded - hours * 60) * 100) / 100 };
+}
+export function formatDuration(total: number) {
+  const { hours, minutes } = splitMinutes(total);
+  return [hours > 0 && `${hours} hr`, (minutes > 0 || !hours) && `${minutes} min`].filter(Boolean).join(' ');
+}
+// Either box can stay empty. Returns undefined for no time at all, and null for something that isn't a time.
+export function readDuration(hours: string, minutes: string): number | undefined | null {
+  if (!hours.trim() && !minutes.trim()) return undefined;
+  const [h, m] = [hours, minutes].map(text => /^\s*0*\s*$/.test(text) ? 0 : positiveNumber(text));
+  return h === undefined || m === undefined || h + m === 0 ? null : h * 60 + m;
+}
+
 // Today on this person's calendar. toISOString would give tomorrow's date on a US evening.
 export function today(now = new Date()) {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
