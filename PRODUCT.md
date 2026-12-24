@@ -35,7 +35,7 @@ Friends uses fictional sample reviews and illustrative scenery, labeled in the a
 
 ## Product Principles
 - Your taste, not the crowd's: rankings come from your own comparisons.
-- Like a private Instagram account: only followers you approve can see your hikes. Anyone signed in can see your name, profile photo and bio. Email, location data and everything else stay confidential.
+- Like a private Instagram account: only followers you approve can see your hikes and their photos. Anyone signed in can see your name, profile photo and bio. Email, location data and everything else stay confidential.
 - Honest previews: sample or placeholder data is always labeled as such.
 - Build in small, tested steps.
 

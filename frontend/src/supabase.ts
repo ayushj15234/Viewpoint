@@ -62,5 +62,7 @@ export async function fetchHikes(userId: string): Promise<Hike[]> {
 
 // Adds new hikes and updates ones the account already has.
 export async function sendHikes(userId: string, hikes: Hike[]) {
-  await withTimeout(signal => supabase.from('hikes').upsert(hikes.map(hike => ({ ...toRow(hike), user_id: userId }))).abortSignal(signal));
+  // Someone else may have signed in while the rating form was open. The database refuses photos from another account.
+  const rows = hikes.map(toRow).map(row => ({ ...row, user_id: userId, photos: row.photos.filter(path => path.startsWith(`${userId}/`)) }));
+  await withTimeout(signal => supabase.from('hikes').upsert(rows).abortSignal(signal));
 }

@@ -24,6 +24,7 @@ function isHike(value: any): value is Hike {
   return Boolean(value) && typeof value.id === 'string' && typeof value.name === 'string' && typeof value.notes === 'string'
     && [1, 2, 3, 4, 5].includes(value.difficulty) && ['Loved it', 'It was okay', 'Not for me'].includes(value.sentiment)
     && optional(value.location, 'string') && optional(value.durationMinutes, 'number') && optional(value.lengthMiles, 'number')
+    && (value.photos === undefined || (Array.isArray(value.photos) && value.photos.every((path: unknown) => typeof path === 'string')))
     && optional(value.rankOrder, 'number') && (value.hikedOn === undefined || (typeof value.hikedOn === 'string' && validDate(value.hikedOn)));
 }
 
@@ -47,17 +48,17 @@ export function parseJournal(text: string | null): Journal & { complete: boolean
 // How the database stores a hike (backend/supabase/migrations).
 export type HikeRow = {
   id: string; name: string; location: string | null; difficulty: number; sentiment: NonNullable<Hike['sentiment']>; notes: string;
-  duration_minutes: number | null; length_miles: number | null; hiked_on: string | null; rank_order: number;
+  duration_minutes: number | null; length_miles: number | null; hiked_on: string | null; rank_order: number; photos: string[];
 };
 // The database refuses half an emoji, which a length limit can leave behind.
 const clean = (text: string) => text.replace(/[\0\ud800-\udfff]/gu, '');
 export const toRow = (hike: Hike): HikeRow => ({
   id: hike.id, name: clean(hike.name), location: hike.location ? clean(hike.location) : null, difficulty: hike.difficulty, sentiment: hike.sentiment ?? 'It was okay', notes: clean(hike.notes),
-  duration_minutes: hike.durationMinutes ?? null, length_miles: hike.lengthMiles ?? null, hiked_on: hike.hikedOn ?? null, rank_order: hike.rankOrder ?? 0,
+  duration_minutes: hike.durationMinutes ?? null, length_miles: hike.lengthMiles ?? null, hiked_on: hike.hikedOn ?? null, rank_order: hike.rankOrder ?? 0, photos: hike.photos ?? [],
 });
 export const fromRow = (row: HikeRow): Hike => ({
   id: row.id, name: row.name, location: row.location ?? undefined, difficulty: row.difficulty, sentiment: row.sentiment, notes: row.notes,
-  durationMinutes: row.duration_minutes ?? undefined, lengthMiles: row.length_miles ?? undefined, hikedOn: row.hiked_on ?? undefined, rankOrder: row.rank_order,
+  durationMinutes: row.duration_minutes ?? undefined, lengthMiles: row.length_miles ?? undefined, hikedOn: row.hiked_on ?? undefined, rankOrder: row.rank_order, photos: row.photos?.length ? row.photos : undefined,
 });
 const sameRow = (a: Hike, b: Hike) => JSON.stringify(toRow(a)) === JSON.stringify(toRow(b));
 

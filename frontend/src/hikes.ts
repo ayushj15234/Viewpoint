@@ -4,7 +4,8 @@ export type Hike = {
   difficulty: number;
   notes: string;
   location?: string;
-  photo?: string;
+  photo?: string; // A sample's scenery, from the web.
+  photos?: string[]; // Places in the account's photo storage.
   durationMinutes?: number;
   lengthMiles?: number;
   hikedOn?: string; // YYYY-MM-DD, with no time, so it never shifts between time zones

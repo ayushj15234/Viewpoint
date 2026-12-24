@@ -107,6 +107,7 @@ async page => {
     check(await save.isDisabled(), 'Empty form must not save');
     await page.getByRole('radio', { name: 'Loved it', exact: true }).click();
     await page.getByRole('radio', { name: 'Difficulty: Moderate', exact: true }).click();
+    await page.getByText('Sign in from your profile to add photos.', { exact: false }).waitFor();
     await dialog.getByRole('button', { name: 'Time and length', exact: true }).click();
     const [hours, minutes] = ['Hours', 'Minutes'].map(name => page.getByRole('textbox', { name, exact: true }));
     await minutes.fill('-1');

@@ -71,7 +71,7 @@ export default function App() {
             </View>
           </View>
         </View>
-        <LogHikeSheet key={log.id} visible={log.open} initialTrail={log.trail} editing={log.editing} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
+        <LogHikeSheet key={log.id} visible={log.open} userId={user?.id} initialTrail={log.trail} editing={log.editing} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

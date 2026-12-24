@@ -39,7 +39,9 @@ declare
   follower constant text := '''00000000-0000-4000-8000-00000000000d''';
   hike constant text := '''10000000-0000-4000-8000-000000000001''';
   add_hike constant text := 'insert into public.hikes (id, user_id, name, difficulty, sentiment, rank_order) values (%s, %s, ''Mount Si'', 3, ''Loved it'', 0)';
+  photo constant text := 'select * from storage.objects where bucket_id = ''hike-photos'' and name = ''00000000-0000-4000-8000-00000000000a/a.jpg''';
   person text;
+  list text;
 begin
   if (select string_agg(display_name, ',' order by id) from public.profiles where id::text like '00000000-0000-4000-8000-%') <> 'Owner,Stranger,Hiker,Hiker' then
     raise exception 'Sign-up creates a profile with a name and never uses the email';
@@ -106,9 +108,36 @@ begin
     perform set_config('role', 'none', true);
   end;
 
+  -- Hike photos open for the same people as the hike they are on, and only once they are on it.
+  perform pg_temp.check_as('owner', '1', 'insert into storage.objects (bucket_id, name) values (''hike-photos'', auth.uid() || ''/a.jpg'')');
+  perform pg_temp.check_as('owner', '1', photo);
+  perform pg_temp.check_as('follower', '0', photo);
+  perform pg_temp.check_as('owner', '1', 'update public.hikes set photos = array[user_id || ''/a.jpg''] where id = ' || hike);
+  perform pg_temp.check_as('follower', '1', photo);
+  perform pg_temp.check_as('pending', '0', photo);
+  perform pg_temp.check_as('stranger', '0', photo);
+  perform pg_temp.check_as('visitor', '0', photo);
+  foreach person in array array['follower', 'pending', 'stranger'] loop
+    perform pg_temp.check_as(person, '0', replace(photo, 'select *', 'delete'));
+    perform pg_temp.check_as(person, '0', 'update storage.objects set name = ''x'' where bucket_id = ''hike-photos''');
+    perform pg_temp.check_as(person, 'denied', 'insert into storage.objects (bucket_id, name) values (''hike-photos'', ' || quote_literal(btrim(owner, '''') || '/b.jpg') || ')');
+  end loop;
+  perform pg_temp.check_as('visitor', 'denied', 'insert into storage.objects (bucket_id, name) values (''hike-photos'', ''x/1.jpg'')');
+  -- Not someone else's photo, not six, and not an empty one.
+  foreach list in array array['array[' || quote_literal(btrim(stranger, '''') || '/a.jpg') || ']', 'array_fill(user_id || ''/a.jpg'', array[6])', 'array[null]::text[]'] loop
+    begin
+      perform pg_temp.check_as('owner', '1', 'update public.hikes set photos = ' || list || ' where id = ' || hike);
+      raise exception 'A hike accepted these photos: %', list;
+    exception when check_violation then
+      perform set_config('role', 'none', true);
+    end;
+  end loop;
+
   -- Removing a follower ends their access at once.
   perform pg_temp.check_as('owner', '1', 'delete from public.follows where follower_id = ' || follower);
   perform pg_temp.check_as('follower', '0', 'select * from public.hikes where id = ' || hike);
+  perform pg_temp.check_as('follower', '0', photo);
+  perform pg_temp.check_as('owner', '1', replace(photo, 'select *', 'delete'));
 
   if exists (select from pg_tables where schemaname = 'public' and not rowsecurity) then
     raise exception 'A table is missing row level security';

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { difficultyLabels, formatDate, formatDuration, friendReviews, FriendReview, Hike } from './hikes';
+import { usePhotoLinks } from './hikePhotos';
 
 export const colors = {
   green: '#173F32', cream: '#FAF8F1', ink: '#20382C', muted: '#5F6E63',
@@ -34,6 +35,24 @@ export function TrailPhoto({ uri, large = false }: { uri: string; large?: boolea
       <Text style={s.photoStatus}>{failed ? 'Photo unavailable' : 'Loading photo…'}</Text>
     </View>}
     {!failed && <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" onLoad={() => setLoaded(true)} onError={() => { setFailed(true); setLoaded(false); }} accessibilityLabel="Illustrative mountain scenery; not a verified photo of this hike" />}
+  </View>;
+}
+
+// A photo someone added. `whole` shows all of it, so tall photos aren't cut off.
+export function HikePhoto({ uri, label, whole = false }: { uri?: string | null; label: string; whole?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [uri]);
+  if (uri && !failed) return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode={whole ? 'contain' : 'cover'} accessibilityLabel={label} onError={() => setFailed(true)} />;
+  return <><Feather name="image" size={24} color={colors.muted} />{whole && <Text style={s.photoStatus}>{uri === undefined ? 'Loading photo…' : 'Photo unavailable'}</Text>}</>;
+}
+
+function HikePhotos({ photos }: { photos: string[] }) {
+  const [picked, setPicked] = useState('');
+  const link = usePhotoLinks(photos);
+  const shown = Math.max(0, photos.indexOf(picked)); // The picked one can be removed while editing.
+  return <View style={s.detailPhoto}>
+    <View style={s.mainPhoto}><HikePhoto key={photos[shown]} uri={link(photos[shown])} label={`Photo ${shown + 1} of ${photos.length}`} whole /></View>
+    {photos.length > 1 && <View style={s.thumbs}>{photos.map((path, index) => <Press key={path} accessibilityRole="button" accessibilityLabel={`Show photo ${index + 1}`} accessibilityState={{ selected: index === shown }} onPress={() => setPicked(path)} style={[s.thumb, index === shown && s.thumbShown]}><HikePhoto uri={link(path)} label="" /></Press>)}</View>}
   </View>;
 }
 
@@ -82,7 +101,7 @@ export function HikeDetails({ hike, onBack, onLog, onEdit, personalScore, ranked
       {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
       {hike.hikedOn && <Text style={s.detailLocation}>Hiked {formatDate(hike.hikedOn)}</Text>}
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
-      {hike.photo ? <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View> : <View style={s.noPhoto}><Feather name="camera" size={24} color={colors.muted} /><Text style={s.noPhotoText}>No photos added to this hike yet.</Text></View>}
+      {hike.photo ? <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View> : hike.photos?.length ? <HikePhotos photos={hike.photos} /> : <View style={s.noPhoto}><Feather name="camera" size={24} color={colors.muted} /><Text style={s.noPhotoText}>No photos added to this hike yet.</Text></View>}
       <View style={s.reviewSection}>
         <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : 'Your review'}</Text>
         <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : 'Your score comes from comparisons within your list.'}</Text>
@@ -128,6 +147,8 @@ const s = StyleSheet.create({
   navigationTitle: { color: colors.muted, fontSize: 14, flexShrink: 1 }, detailContent: { padding: 24, paddingBottom: 40 },
   detailTitle: { color: colors.ink, fontWeight: '700', fontSize: 30, lineHeight: 36, letterSpacing: -0.4 }, detailLocation: { color: colors.muted, fontSize: 16, marginTop: 7 },
   sampleLabel: { color: colors.muted, fontSize: 13, marginTop: 12 }, detailPhoto: { marginTop: 24 },
+  mainPhoto: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  thumbs: { flexDirection: 'row', gap: 8, marginTop: 8 }, thumb: { flex: 1, maxWidth: 88, aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' }, thumbShown: { borderColor: colors.green },
   caption: { color: colors.muted, fontSize: 13, marginTop: 8 },
   noPhoto: { backgroundColor: colors.soft, padding: 24, gap: 12, alignItems: 'center', marginTop: 24, borderRadius: 12 }, noPhotoText: { color: colors.muted, fontSize: 14 },
   reviewSection: { paddingTop: 30 }, sectionTitle: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 }, sectionHelp: { color: colors.muted, fontSize: 14, marginTop: 6 },

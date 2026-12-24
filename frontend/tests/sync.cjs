@@ -49,6 +49,12 @@ for (let i = 0; i < 200; i++) crowded = log(crowded, hike(`n${i}`), 1);
 const numbers = crowded.hikes.map(item => item.rankOrder);
 assert.ok(numbers.every((value, i) => !i || value > numbers[i - 1]));
 
+// Photos travel with the hike, and adding one to a hike that was already sent sends it again.
+const withPhotos = { ...laptop.hikes[0], photos: ['me/1.jpg', 'me/2.jpg'] };
+laptop = sync({ ...laptop, hikes: replaceHike(laptop.hikes, withPhotos), unsent: [withPhotos.id] }, database);
+assert.deepEqual(sync(empty(), database).hikes[0].photos, withPhotos.photos);
+assert.deepEqual(parseJournal(serializeJournal(laptop)).hikes[0].photos, withPhotos.photos);
+
 // Half an emoji would make the database refuse the whole batch.
 assert.equal(toRow(hike('x', 'Loved it', { notes: 'ok \ud83c' })).notes, 'ok ');
 

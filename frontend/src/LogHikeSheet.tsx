@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,13 +10,15 @@ import { findHike, NewHike } from './journal';
 import { useWide } from './Navigation';
 import { TrailSearch } from './TrailSearch';
 import { Trail } from './hikeSearch';
+import { removePhotos } from './hikePhotos';
+import { PhotoPicker } from './PhotoPicker';
 
 const green = colors.green;
 type Detail = 'date' | 'size' | 'notes';
 
 // Logging in three steps: search, rate, compare. Give it a new key each time it opens so it starts fresh.
 // Editing opens the same form filled in. It asks for comparisons only after a new rating or on request.
-export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, onClose }: { visible: boolean; initialTrail?: Trail; editing?: Hike; hikes: Hike[]; onSave: (hike: NewHike, rank?: number) => void; onClose: () => void }) {
+export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, onSave, onClose }: { visible: boolean; userId?: string; initialTrail?: Trail; editing?: Hike; hikes: Hike[]; onSave: (hike: NewHike, rank?: number) => void; onClose: () => void }) {
   const wide = useWide();
   const [trail, setTrail] = useState(initialTrail);
   const [query, setQuery] = useState('');
@@ -32,6 +34,10 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   const [length, setLength] = useState(String(editing?.lengthMiles ?? ''));
   const [initialDate] = useState(() => editing ? editing.hikedOn ?? '' : today());
   const [hikedOn, setHikedOn] = useState(initialDate);
+  const [photos, setPhotos] = useState(editing?.photos ?? []);
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  const touchedPhotos = useRef(photos); // Every photo this form has held, so the ones not kept can be deleted at the end.
+  const closed = useRef(false);
   const [opened, setOpened] = useState<Detail[]>([]);
   const [bounds, setBounds] = useState<{ low: number; high: number } | null>(null);
   // Another browser tab can add a hike mid-comparison, which moves the ranks. Go back to the rating and compare again.
@@ -54,8 +60,19 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
     setBounds(null);
     save(next.low);
   }
+  function addPhoto(path: string) {
+    if (closed.current) { removePhotos([path]); return; } // It arrived after the form was discarded.
+    touchedPhotos.current = [...touchedPhotos.current, path];
+    setPhotos(current => [...current, path]);
+  }
+  function finish(kept: string[]) {
+    closed.current = true;
+    removePhotos(touchedPhotos.current.filter(path => !kept.includes(path)));
+  }
   function save(rank?: number) {
-    if (trail) onSave({ name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: duration ?? undefined, lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
+    if (!trail) return;
+    finish(photos);
+    onSave({ photos: photos.length ? photos : undefined, name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: duration ?? undefined, lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
   }
   function compare(preferNew: boolean) {
     if (!bounds) return;
@@ -65,26 +82,30 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
   function changeTrail() {
     setBounds(null); setTrail(undefined);
   }
+  function discard() {
+    finish(editing?.photos ?? []);
+    onClose();
+  }
   function close() {
     const changed = trail?.name !== initialTrail?.name || (trail?.location ?? '') !== (initialTrail?.location ?? '') || notes.trim() !== (editing?.notes ?? '') || sentiment !== editing?.sentiment || difficulty !== (editing?.difficulty ?? 0)
-      || timeChanged || length.trim() !== String(editing?.lengthMiles ?? '') || hikedOn !== initialDate;
+      || timeChanged || length.trim() !== String(editing?.lengthMiles ?? '') || hikedOn !== initialDate || addingPhotos || photos.join() !== (editing?.photos ?? []).join();
     const question = editing ? 'Discard these edits?' : 'Discard this hike?';
     if (changed) {
       if (Platform.OS === 'web') {
-        if (window.confirm(`${question} Your changes haven’t been saved.`)) onClose();
+        if (window.confirm(`${question} Your changes haven’t been saved.`)) discard();
         return;
       }
       Alert.alert(question, 'Your changes haven’t been saved.', [
         { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: onClose },
+        { text: 'Discard', style: 'destructive', onPress: discard },
       ]);
-    } else onClose();
+    } else discard();
   }
   const positive = (value: string) => !value.trim() || positiveNumber(value) !== undefined;
   const dateError = !hikedOn.trim() ? '' : !validDate(hikedOn) ? 'Enter a full date, or clear it.' : hikedOn.trim() > today() ? 'Choose today or an earlier date.' : '';
   const sizeError = duration === null || !positive(length);
   const missing = [!trail?.name.trim() && 'a name', !sentiment && 'how it was', !difficulty && 'how hard it felt'].filter(Boolean);
-  const canContinue = Boolean(trail && !ranked && !missing.length && !sizeError && !dateError);
+  const canContinue = Boolean(trail && !ranked && !missing.length && !sizeError && !dateError && !addingPhotos);
   const comparing = trail && bounds ? others[Math.floor((bounds.low + bounds.high) / 2)] : undefined;
   const comparingScore = comparing && personalScore(comparing.id, hikes);
   // A section with a mistake stays open, so the reason the button is off is always visible.
@@ -132,6 +153,7 @@ export function LogHikeSheet({ visible, initialTrail, editing, hikes, onSave, on
                 {editing && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
               </View>
               <View style={s.card}><Text style={s.label}>How hard did it feel?</Text><View style={s.chips}>{difficultyLabels.map((option, i) => <Press key={option} accessibilityRole="radio" accessibilityLabel={`Difficulty: ${option}`} accessibilityState={{ checked: difficulty === i + 1 }} onPress={() => setDifficulty(i + 1)} style={[s.chip, difficulty === i + 1 && s.chosenChip]}><Text style={[s.chipText, difficulty === i + 1 && s.chosenChipText]}>{option}</Text></Press>)}</View></View>
+              <PhotoPicker userId={userId} photos={photos} busy={addingPhotos} onBusy={setAddingPhotos} onAdd={addPhoto} onRemove={path => setPhotos(current => current.filter(item => item !== path))} />
               <View style={[s.card, s.details]}><Text style={s.label}>Add details (optional)</Text>
                 {detailRow('date', 'Date hiked', hikedOn === today() ? 'Today' : formatDate(hikedOn))}
                 {isOpen('date') && <View style={s.field}><DateField label="Date hiked" value={hikedOn} onChange={setHikedOn} style={s.input} />{!!dateError && <Text accessibilityRole="alert" style={s.fieldError}>{dateError}</Text>}</View>}

@@ -192,6 +192,105 @@ async page => {
   check(!(await page.request.post(photoUrl.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...own, 'content-type': 'text/html' }, data: '<p>' })).ok(), 'Only JPEGs are accepted');
   check(!(await page.request.post(photoUrl.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...own, 'content-type': 'image/jpeg' }, data: Buffer.alloc(600 * 1024) })).ok(), 'Big files are refused');
 
+  // Photos on a hike: picked while rating, shrunk without cropping, kept in order, and on the other device too.
+  await laptop.openTab('Feed');
+  await laptop.button('Log a hike').click();
+  await laptop.field('Search for your hike').fill('Lake Serene');
+  await laptop.button('Add Lake Serene myself').click();
+  await page.getByRole('radio', { name: 'Loved it', exact: true }).click();
+  await page.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
+  const tallPhoto = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1500, height: 2400 });
+    const draw = canvas.getContext('2d');
+    // Random dots are the hardest thing to shrink, like leaves and gravel.
+    const dots = draw.createImageData(1500, 2400);
+    for (let i = 0; i < dots.data.length; i++) dots.data[i] = i % 4 === 3 ? 255 : Math.random() * 255;
+    draw.putImageData(dots, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+  }), 'base64');
+  const jpeg = (name, buffer) => ({ name, mimeType: 'image/jpeg', buffer });
+  await choose('Add photos', [jpeg('wide.jpg', tagged), jpeg('tall.jpg', tallPhoto), jpeg('fake.jpg', Buffer.from('not a photo'))]);
+  await laptop.shown('A photo couldn’t be opened. Try a JPEG or PNG.');
+  await laptop.button('Remove photo 2').waitFor();
+  check(await laptop.button('Remove photo 3').count() === 0, 'Only real photos are added');
+  await laptop.button('Next').click();
+  while (await page.getByText('Which do you prefer?', { exact: true }).isVisible()) await laptop.button('I prefer Lake Serene').click();
+  await laptop.openTab('Profile');
+  await laptop.shown('Saved to your account');
+  await phone.tab.reload();
+  await phone.openTab('Your rankings');
+  await phone.button('Rank 1: Lake Serene').click();
+  const hikePhoto = (person, name) => person.tab.getByRole('img', { name, exact: true }).filter({ visible: true }).first().getAttribute('src');
+  const wideLink = await hikePhoto(phone, 'Photo 1 of 2');
+  await phone.button('Show photo 2').click();
+  const tallLink = await hikePhoto(phone, 'Photo 2 of 2');
+  const [wideFile, tallFile] = await Promise.all([wideLink, tallLink].map(async src => (await page.request.get(src)).body()));
+  const measure = src => page.evaluate(async src => { const photo = await createImageBitmap(await (await fetch(src)).blob()); return [photo.width, photo.height].join(); }, src);
+  check(!wideFile.includes('GPS') && !wideFile.includes('Exif'), 'Hike photos have no hidden details');
+  check(await measure(wideLink) === '1600,900' && await measure(tallLink) === '1000,1600', 'Hike photos keep their shape');
+  check(tallFile.length <= 1024 * 1024, `A detailed photo still fits: ${tallFile.length} bytes`);
+
+  // Who can open a hike photo: its owner and accepted followers. Not strangers, pending followers or signed-out visitors.
+  const [mine] = await (await page.request.get(`${database}/rest/v1/hikes?name=eq.Lake Serene&user_id=eq.${seen[0].id}&select=photos`, { headers: own })).json();
+  const filePath = `${database}/storage/v1/object/hike-photos/${mine.photos[0]}`;
+  const opens = async headers => (await page.request.get(filePath, { headers })).ok();
+  const signs = async headers => (await page.request.post(filePath.replace('/object/', '/object/sign/'), { headers, data: { expiresIn: 60 } })).ok();
+  const lists = async headers => { const files = await (await page.request.post(`${database}/storage/v1/object/list/hike-photos`, { headers, data: { prefix: seen[0].id } })).json(); return Array.isArray(files) ? files.length : 0; };
+  const access = async headers => [await opens(headers), await signs(headers), await lists(headers)].join();
+  const follow = `${database}/rest/v1/follows`;
+  check(await access(own) === 'true,true,2', 'The owner opens their photos');
+  check(await access(asEve) === 'false,false,0', 'A stranger can’t open, share or list them');
+  check(await access({ apikey }) === 'false,false,0', 'A signed-out visitor can’t either');
+  check((await page.request.get(filePath.replace('/object/', '/object/public/'))).status() >= 400, 'There is no public address');
+  check((await page.request.post(follow, { headers: asEve, data: { followed_id: seen[0].id } })).ok(), 'Eve asks to follow');
+  check(await access(asEve) === 'false,false,0', 'A pending follower can’t either');
+  check((await page.request.patch(`${follow}?follower_id=eq.${other.user.id}`, { headers: own, data: { status: 'accepted' } })).ok(), 'Ana accepts');
+  check(await access(asEve) === 'true,true,2', 'An accepted follower can');
+  await page.request.delete(filePath, { headers: asEve });
+  check(await opens(own), 'A follower can’t delete a photo');
+  check(!(await page.request.post(filePath.replace(/[^/]+$/, 'abc.jpg'), { headers: { ...asEve, 'content-type': 'image/jpeg' }, data: wideFile })).ok(), 'A follower can’t add one');
+  check((await page.request.delete(`${follow}?follower_id=eq.${other.user.id}`, { headers: own })).ok(), 'Ana removes Eve');
+  check(await access(asEve) === 'false,false,0', 'A removed follower can’t open them any more');
+
+  // Editing: discarding deletes only what was new, and saving deletes only what was removed.
+  await phone.button('Edit this hike').click();
+  const pick = async (person, files) => {
+    const [chooser] = await Promise.all([person.tab.waitForEvent('filechooser'), person.button('Add photos').click()]);
+    await chooser.setFiles(files);
+  };
+  await pick(phone, [jpeg('new.jpg', plain)]);
+  await phone.button('Remove photo 3').waitFor();
+  check(await lists(own) === 3, 'A picked photo is stored');
+  await phone.button('Remove photo 1').click();
+  await phone.button('Cancel').click();
+  const settles = async (expected, message) => {
+    for (let tries = 0; tries < 50 && await lists(own) !== expected; tries++) await page.waitForTimeout(100);
+    check(await lists(own) === expected, message);
+  };
+  await settles(2, 'Discarding deletes the new photo only');
+  check(await opens(own), 'Discarding keeps a photo that was removed by mistake');
+  await phone.button('Edit this hike').click();
+  await phone.button('Remove photo 1').click();
+  await pick(phone, Array.from({ length: 6 }, (_, i) => jpeg(`${i}.jpg`, plain)));
+  await phone.shown('A hike holds 5 photos, so some were left out.');
+  check(await phone.button('Add photos').count() === 0, 'A full hike takes no more');
+  await phone.button('Save').click();
+  await phone.button('Show photo 5').waitFor();
+  await settles(5, 'Saving deletes the removed photo');
+  check(!(await opens(own)), 'The removed photo is gone');
+  await phone.openTab('Profile');
+  await phone.shown('Saved to your account');
+  // Offline, the photo is refused with a reason and the hike can still be saved.
+  await phone.openTab('Your rankings');
+  await phone.button('Rank 2: Mailbox Peak').click();
+  await phone.button('Edit this hike').click();
+  await phone.tab.route(`${database}/storage/**`, route => route.abort());
+  await pick(phone, [jpeg('new.jpg', plain)]);
+  await phone.shown('A photo couldn’t be saved. Check your connection and try again.');
+  await phone.tab.unroute(`${database}/storage/**`);
+  await phone.button('Save').click();
+  await phone.shown('No photos added to this hike yet.');
+
   // A file that isn't a photo is explained, a new photo replaces the old file, and a photo can be removed.
   await laptop.openAccount(/Account Photo, name/);
   await choose('Change photo', { name: 'fake.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') });
@@ -281,5 +380,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, two tabs, bio and photo, other people’s access to them, both Google buttons' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, two tabs, bio and photo, photos on hikes, other people’s access to them, both Google buttons' };
 }
