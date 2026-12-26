@@ -4,9 +4,9 @@ import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Press, ratingColors, ScorePill } from './HikeScreens';
 import { DateField } from './DateField';
-import { difficultyLabels, formatDate, formatDuration, Hike, positiveNumber, readDuration, splitMinutes, today, validDate } from './hikes';
+import { difficultyLabels, formatDate, formatDuration, Hike, hikedText, positiveNumber, readDuration, splitMinutes, today, validDate } from './hikes';
 import { comparisonBounds, personalScore } from './ranking';
-import { findHike, NewHike } from './journal';
+import { findHike, newestFirst, NewHike, newId, sameTrail } from './journal';
 import { useWide } from './Navigation';
 import { TrailSearch } from './TrailSearch';
 import { Trail } from './hikeSearch';
@@ -18,7 +18,7 @@ type Detail = 'date' | 'size' | 'notes';
 
 // Logging in three steps: search, rate, compare. Give it a new key each time it opens so it starts fresh.
 // Editing opens the same form filled in. It asks for comparisons only after a new rating or on request.
-export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, onSave, onClose }: { visible: boolean; userId?: string; initialTrail?: Trail; editing?: Hike; hikes: Hike[]; onSave: (hike: NewHike, rank?: number) => void; onClose: () => void }) {
+export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, visitsOf, onSave, onClose }: { visible: boolean; userId?: string; initialTrail?: Trail; editing?: Hike; hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onSave: (hike: NewHike, rank?: number) => void; onClose: () => void }) {
   const wide = useWide();
   const [trail, setTrail] = useState(initialTrail);
   const [query, setQuery] = useState('');
@@ -42,17 +42,23 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, on
   const [bounds, setBounds] = useState<{ low: number; high: number } | null>(null);
   // Another browser tab can add a hike mid-comparison, which moves the ranks. Go back to the rating and compare again.
   useEffect(() => setBounds(null), [hikes]);
-  // A hike is never compared with itself.
-  const others = editing ? hikes.filter(hike => hike.id !== editing.id) : hikes;
-  const ranked = trail && findHike(others, trail);
+  // The trail as it is ranked now, if this is another visit to it or an edit. A trail is never compared with itself.
+  const current = editing ? hikes.find(hike => sameTrail(hike, editing)) : trail && findHike(hikes, trail);
+  const others = hikes.filter(hike => hike !== current);
+  const clash = editing && trail && findHike(others, trail);
+  // The newest visit holds the trail's spot, so an older one is saved without comparing.
+  const otherVisit = current && visitsOf(current).find(visit => visit.id !== editing?.id);
+  const isNewest = !otherVisit || newestFirst({ id: editing?.id ?? newId(), hikedOn: hikedOn.trim() }, otherVisit) < 0;
   const range = comparisonBounds(others, sentiment);
-  const keepsRank = Boolean(editing && sentiment === editing.sentiment);
+  const keepsRank = !isNewest || Boolean(current && sentiment === current.sentiment);
   const timeChanged = time.hours.trim() !== initialTime.hours || time.minutes.trim() !== initialTime.minutes;
   // An untouched time keeps its exact saved value.
   const duration = timeChanged ? readDuration(time.hours, time.minutes) : editing?.durationMinutes;
   function rate() {
     if (!canContinue) return;
-    if (keepsRank) save(); else narrow(range);
+    if (!keepsRank) narrow(range);
+    else if (editing && sentiment === editing.sentiment && (!isNewest || current?.id === editing.id)) save();
+    else save(isNewest ? hikes.indexOf(current!) : range.high);
   }
   // Each comparison halves the range. When nothing is left to compare, the hike has its rank.
   function narrow(next: { low: number; high: number }) {
@@ -72,7 +78,7 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, on
   function save(rank?: number) {
     if (!trail) return;
     finish(photos);
-    onSave({ photos: photos.length ? photos : undefined, name: trail.name.trim(), sentiment, difficulty, notes: notes.trim(), location: trail.location?.trim() || undefined, durationMinutes: duration ?? undefined, lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
+    onSave({ photos: photos.length ? photos : undefined, name: (editing ? trail : current ?? trail).name.trim(), sentiment, difficulty, notes: notes.trim(), location: (editing ? trail : current ?? trail).location?.trim() || undefined, durationMinutes: duration ?? undefined, lengthMiles: positiveNumber(length), hikedOn: hikedOn.trim() || undefined }, rank);
   }
   function compare(preferNew: boolean) {
     if (!bounds) return;
@@ -105,7 +111,7 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, on
   const dateError = !hikedOn.trim() ? '' : !validDate(hikedOn) ? 'Enter a full date, or clear it.' : hikedOn.trim() > today() ? 'Choose today or an earlier date.' : '';
   const sizeError = duration === null || !positive(length);
   const missing = [!trail?.name.trim() && 'a name', !sentiment && 'how it was', !difficulty && 'how hard it felt'].filter(Boolean);
-  const canContinue = Boolean(trail && !ranked && !missing.length && !sizeError && !dateError && !addingPhotos);
+  const canContinue = Boolean(trail && !clash && !missing.length && !sizeError && !dateError && !addingPhotos);
   const comparing = trail && bounds ? others[Math.floor((bounds.low + bounds.high) / 2)] : undefined;
   const comparingScore = comparing && personalScore(comparing.id, hikes);
   // A section with a mistake stays open, so the reason the button is off is always visible.
@@ -144,13 +150,15 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, on
                 <Text style={s.fieldLabel}>Name</Text><TextInput accessibilityLabel="Hike name" value={trail.name} onChangeText={name => setTrail({ ...trail, name })} maxLength={120} style={[s.input, s.field]} />
                 <Text style={s.fieldLabel}>Location</Text><TextInput accessibilityLabel="Hike location" placeholder="Optional" placeholderTextColor={colors.muted} value={trail.location ?? ''} onChangeText={location => setTrail({ ...trail, location })} maxLength={120} style={s.input} />
               </View> : picked}
-              {ranked && <Text accessibilityRole="alert" style={s.fieldError}>{editing ? 'You already logged another hike with this name and place.' : `This hike is already ranked #${hikes.indexOf(ranked) + 1}. Change it to log a different one.`}</Text>}
+              {clash && <Text accessibilityRole="alert" style={s.fieldError}>You already logged another hike with this name and place.</Text>}
+              {current && !editing && <Text style={s.help}>You’ve been here before. {hikedText(visitsOf(current))}{hikedText(visitsOf(current)) && '. '}It’s ranked #{hikes.indexOf(current) + 1}, and you said “{current.sentiment}”.</Text>}
+              {!isNewest && <Text style={s.help}>Your ranking follows your newest visit, so this one won’t change it.</Text>}
               <View style={s.card}><Text style={s.label}>How was it?</Text><View style={s.ratings}>{(['Loved it', 'It was okay', 'Not for me'] as const).map(value => {
                 const chosen = sentiment === value;
                 return <Press key={value} accessibilityRole="radio" accessibilityLabel={value} accessibilityState={{ checked: chosen }} onPress={() => setSentiment(value)} style={s.ratingOption}><View style={[s.circle, { borderColor: ratingColors[value].dark, backgroundColor: ratingColors[value][chosen ? 'dark' : 'soft'] }]}>{chosen && <Feather name="check" size={28} color={colors.white} />}</View><Text style={[s.ratingText, { color: ratingColors[value].dark }, chosen && s.chosenText]}>{value}</Text></Press>;
               })}</View>
-                {keepsRank && range.low !== range.high && <Press accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} disabled={!canContinue} onPress={() => narrow(range)} style={[s.textButton, s.again]}><Text style={[s.link, !canContinue && s.disabled]}>Compare again</Text></Press>}
-                {editing && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
+                {isNewest && keepsRank && range.low !== range.high && <Press accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} disabled={!canContinue} onPress={() => narrow(range)} style={[s.textButton, s.again]}><Text style={[s.link, !canContinue && s.disabled]}>Compare again</Text></Press>}
+                {current && sentiment && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
               </View>
               <View style={s.card}><Text style={s.label}>How hard did it feel?</Text><View style={s.chips}>{difficultyLabels.map((option, i) => <Press key={option} accessibilityRole="radio" accessibilityLabel={`Difficulty: ${option}`} accessibilityState={{ checked: difficulty === i + 1 }} onPress={() => setDifficulty(i + 1)} style={[s.chip, difficulty === i + 1 && s.chosenChip]}><Text style={[s.chipText, difficulty === i + 1 && s.chosenChipText]}>{option}</Text></Press>)}</View></View>
               <PhotoPicker userId={userId} photos={photos} busy={addingPhotos} onBusy={setAddingPhotos} onAdd={addPhoto} onRemove={path => setPhotos(current => current.filter(item => item !== path))} />
@@ -166,7 +174,7 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, on
                 {detailRow('notes', 'Notes', notes.trim().split('\n')[0])}
                 {isOpen('notes') && <View style={s.field}><TextInput accessibilityLabel="Hike notes" placeholder="What would you want to remember?" placeholderTextColor={colors.muted} value={notes} onChangeText={setNotes} multiline maxLength={2000} style={[s.input, s.notesInput]} textAlignVertical="top" /></View>}
               </View>
-              {!ranked && missing.length > 0 && <Text style={s.help}>To continue, choose {missing.join(' and ')}.</Text>}
+              {!clash && missing.length > 0 && <Text style={s.help}>To continue, choose {missing.join(' and ')}.</Text>}
             </>}
           </ScrollView>
         </KeyboardAvoidingView>

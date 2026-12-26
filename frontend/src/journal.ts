@@ -1,4 +1,5 @@
 import { Hike, validDate } from './hikes';
+import { comparisonBounds } from './ranking';
 
 export type NewHike = Omit<Hike, 'id'>;
 // `unsent` lists the hikes that still have to reach the account.
@@ -6,10 +7,38 @@ export type Journal = { hikes: Hike[]; saved: string[]; unsent: string[] };
 export type StorageProblem = 'unsaved' | 'unreadable';
 
 // The same name in two known places is two hikes, such as Sugarloaf Mountain in Maryland and in Maine.
-export const findHike = (hikes: Hike[], { name, location }: { name: string; location?: string }) => hikes.find(hike =>
-  hike.name.toLowerCase() === name.trim().toLowerCase() && (!hike.location || !location || hike.location.toLowerCase() === location.toLowerCase()));
-// The order of the list is the ranking, so adding a hike means placing it at its rank.
-export const insertHike = (hikes: Hike[], hike: Hike, rank: number) => [...hikes.slice(0, rank), hike, ...hikes.slice(rank)];
+type Named = { name: string; location?: string };
+export const findHike = (hikes: Hike[], trail: Named) => hikes.find(hike => sameTrail(hike, trail)) ?? hikes.find(hike =>
+  hike.name.toLowerCase() === trail.name.trim().toLowerCase() && (!hike.location || !trail.location || hike.location.toLowerCase() === trail.location.trim().toLowerCase()));
+
+// Every visit is its own hike. Visits with the same name and place belong to one trail.
+const trailKey = ({ name, location }: Named) => JSON.stringify([name, location ?? ''].map(text => text.trim().toLowerCase()));
+export const sameTrail = (a: Named, b: Named) => trailKey(a) === trailKey(b);
+// Newest date first, and visits without a date last. On the same day, the one logged later is newer.
+type Visit = Pick<Hike, 'id' | 'hikedOn'>;
+const loggedAt = ({ id }: Visit) => id[14] === '7' ? id : ''; // See newId. Older ids don't hold a time.
+export const newestFirst = (a: Visit, b: Visit) => (b.hikedOn ?? '').localeCompare(a.hikedOn ?? '') || loggedAt(b).localeCompare(loggedAt(a));
+export const visitsTo = (hikes: Hike[], trail: Named) => hikes.filter(hike => sameTrail(hike, trail)).sort(newestFirst);
+// The ranking: one spot per trail, held by its newest visit.
+export function rankedTrails(hikes: Hike[]): Hike[] {
+  const newest = new Map<string, Hike>();
+  for (const hike of hikes) {
+    const other = newest.get(trailKey(hike));
+    if (!other || newestFirst(hike, other) < 0) newest.set(trailKey(hike), hike);
+  }
+  return hikes.filter(hike => newest.get(trailKey(hike)) === hike);
+}
+
+// The order of the list is the ranking, so adding a hike means placing it at its rank among the other trails.
+export function insertHike(hikes: Hike[], hike: Hike, rank: number) {
+  const next = hikes.indexOf(rankedTrails(hikes).filter(other => !sameTrail(other, hike))[rank]);
+  // Earlier visits are in the list too, so stay among the hikes with the same rating.
+  const { low, high } = comparisonBounds(hikes, hike.sentiment);
+  const at = Math.max(low, Math.min(high, next === -1 ? hikes.length : next));
+  return [...hikes.slice(0, at), hike, ...hikes.slice(at)];
+}
+// A corrected name or place counts for every visit, so they stay together.
+export const renameTrail = (hikes: Hike[], from: Named, { name, location }: Named) => hikes.map(hike => sameTrail(hike, from) ? { ...hike, name, location } : hike);
 // Without a rank the hike keeps its place, so fixing a typo never moves it.
 export const replaceHike = (hikes: Hike[], hike: Hike, rank?: number) => rank === undefined
   ? hikes.map(item => item.id === hike.id ? hike : item)
@@ -63,8 +92,9 @@ export const fromRow = (row: HikeRow): Hike => ({
 const sameRow = (a: Hike, b: Hike) => JSON.stringify(toRow(a)) === JSON.stringify(toRow(b));
 
 const isUuid = (id: string) => /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id);
-// The database needs ids in this shape. Phones have no crypto.randomUUID, and these don't need to be secret.
-export const newId = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+// The database needs ids in this shape (UUID version 7). They start with the time, which tells apart two visits on one day.
+// Phones have no crypto.randomUUID, and these don't need to be secret.
+export const newId = (now = Date.now()) => now.toString(16).padStart(12, '0').replace(/^.{8}/, '$&-') + '-7xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 export const withUuids = (hikes: Hike[]) => hikes.every(hike => isUuid(hike.id)) ? hikes : hikes.map(hike => isUuid(hike.id) ? hike : { ...hike, id: newId() });
 
 const tiers = ['Loved it', 'It was okay', 'Not for me'];

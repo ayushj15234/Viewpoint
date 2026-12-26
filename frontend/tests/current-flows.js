@@ -146,9 +146,52 @@ async page => {
   await page.getByRole('button', { name: /Back to/ }).click();
   await page.getByRole('button', { name: 'Log a hike', exact: true }).click();
   await search.fill('test trail 1');
-  check(await dialog.getByRole('button', { name: 'Test Trail 1, Ulster, New York, already ranked', exact: true }).isDisabled(), 'A ranked hike cannot be picked again');
-  await cancel.click();
+  // Repeat visits: both dates show, the trail keeps one spot, and that spot follows the newest visit.
+  await dialog.getByRole('button', { name: 'Test Trail 1, Ulster, New York, ranked #7, log another visit', exact: true }).click();
+  await dialog.getByText('You’ve been here before.', { exact: false }).waitFor();
+  const visitDate = async value => { await dialog.getByRole('button', { name: 'Date hiked', exact: true }).click(); await dialog.locator('input[type=date]').fill(value); };
+  await dialog.getByRole('radio', { name: 'Loved it', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Difficulty: Easy', exact: true }).click();
+  check(await save.innerText() === 'Save', 'The same rating keeps the spot without comparing');
+  await dialog.getByRole('button', { name: 'Compare again', exact: true }).click();
+  while (await dialog.getByText('Which do you prefer?', { exact: true }).isVisible()) await dialog.getByRole('button', { name: 'I prefer Test Trail 1', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('7 hikes · Filters apply', { exact: false }).waitFor();
+  const visited = page.getByRole('button', { name: /Test Trail 1.*Hiked 2 times/ });
+  check((await page.getByRole('button', { name: /Test trail \d/i }).first().innerText()).startsWith('Test Trail 1'), 'The new visit moved the trail to the top');
+  await visited.click();
+  await page.getByLabel('Score: 10.0 out of 10', { exact: true }).filter({ visible: true }).waitFor();
+  await page.getByText('Notes for trail 1', { exact: true }).waitFor();
+  // An older visit is added without moving the trail, and can be edited on its own.
+  await page.getByRole('button', { name: 'Log another visit', exact: true }).click();
+  await visitDate('2025-07-04');
+  await dialog.getByText('this one won’t change it', { exact: false }).waitFor();
+  await dialog.getByRole('radio', { name: 'Not for me', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
+  await save.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /Test Trail 1.*Hiked 3 times.*Jul 4, 2025/ }).click();
+  await page.getByText('Test Trail 1 #1 of 7', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Edit visit, Jul 4, 2025', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Notes', exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Hike notes', exact: true }).fill('Too hot.');
+  await save.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('Too hot.', { exact: true }).waitFor();
+  // Moving the date makes that visit the newest, so its rating now decides the spot.
+  await page.getByRole('button', { name: 'Edit visit, Jul 4, 2025', exact: true }).click();
+  await visitDate(await page.evaluate(() => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-'); }));
+  await save.click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('Test Trail 1 #7 of 7', { exact: false }).waitFor();
+  await page.getByText('Your newest visit', { exact: true }).waitFor();
+  // Back to loved and last in its group, as the checks below expect.
+  await page.getByRole('button', { name: 'Edit this hike', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Loved it', exact: true }).click();
+  await save.click();
+  while (await dialog.getByText('Which do you prefer?', { exact: true }).isVisible()) await dialog.getByRole('button', { name: /^I prefer Test trail [2-7]$/i }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /Back to/ }).click();
   await page.getByRole('button', { name: /1 hour/, exact: false }).click();
   await page.getByText('No hikes match yet.', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'Reset filters' }).click();
@@ -258,5 +301,5 @@ async page => {
   await dialog.waitFor({ state: 'hidden' });
   await feedTabAt('bottom');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, repeat visits, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout', errors };
 }

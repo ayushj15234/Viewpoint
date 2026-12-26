@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
@@ -6,7 +6,7 @@ import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { friendReviews, Hike, FriendReview } from './src/hikes';
 import { returnedFromSignIn, useAccount } from './src/account';
 import { AccountScreen } from './src/AccountScreen';
-import { NewHike } from './src/journal';
+import { NewHike, rankedTrails, sameTrail, visitsTo } from './src/journal';
 import { useJournal } from './src/useJournal';
 import { LogHikeSheet } from './src/LogHikeSheet';
 import { Trail } from './src/hikeSearch';
@@ -21,13 +21,17 @@ import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
 export default function App() {
   const { user, profile, problem: accountProblem, loadProfile, saveDetails, savePhoto } = useAccount();
   const { hikes, saved, problem, unsent, unreachable, retry, addHike, updateHike, toggleSaved } = useJournal(user?.id);
+  // Every screen ranks trails. `hikes` also holds the earlier visits to them.
+  const trails = useMemo(() => rankedTrails(hikes), [hikes]);
+  const visitsOf = (hike: Hike) => visitsTo(hikes, hike);
   const status = !user ? 'Saved on this device · Not signed in' : unreachable ? 'Can’t reach your account right now' : unsent ? 'Saving to your account…' : 'Saved to your account';
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
   const [account, setAccount] = useState(returnedFromSignIn);
   const [selected, setSelectedHike] = useState<Hike | FriendReview | null>(null);
   // Read from the list, so an open hike shows its latest edits.
-  const selectedHike = selected && (hikes.find(hike => hike.id === selected.id) ?? selected);
+  const logged = hikes.find(hike => hike.id === selected?.id);
+  const selectedHike = logged ? trails.find(hike => sameTrail(hike, logged))! : selected;
   const [log, setLog] = useState<{ id: number; open: boolean; trail?: Trail; editing?: Hike }>({ id: 0, open: false });
   const savedAt = useRef(0);
   const wide = useWide();
@@ -41,7 +45,7 @@ export default function App() {
     savedAt.current = Date.now();
     setLog(current => ({ ...current, open: false }));
     if (log.editing) { updateHike({ ...log.editing, ...hike }, rank); return; }
-    addHike(hike, rank ?? hikes.length);
+    addHike(hike, rank ?? trails.length);
     setAccount(false); setSelectedHike(null); setTab('My hikes');
   }
   // The left menu stays visible over a hike or Settings, so picking a tab has to close them.
@@ -61,18 +65,18 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings && !account} />}
           <View style={s.flex}>
-            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={hikes.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, hikes)} rankedCount={hikes.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} earlier={logged ? visitsOf(selectedHike).slice(1) : []} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={trails.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, trails)} rankedCount={trails.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (account || settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
               <View style={[s.flex, wide && s.wideScreen]}>
-                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={hikes} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={hikes} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={hikes} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={trails} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={trails} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
               </View>
               {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} />}
             </View>
           </View>
         </View>
-        <LogHikeSheet key={log.id} visible={log.open} userId={user?.id} initialTrail={log.trail} editing={log.editing} hikes={hikes} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
+        <LogHikeSheet key={log.id} visible={log.open} userId={user?.id} initialTrail={log.trail} editing={log.editing} hikes={trails} visitsOf={visitsOf} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

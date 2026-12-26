@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const ts = require('typescript');
 const fs = require('node:fs');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
-const { bringIn, fromRow, insertHike, markSent, merge, newId, place, replaceHike, toRow, withUuids, serializeJournal, parseJournal } = require('../src/journal.ts');
+const { bringIn, fromRow, insertHike, markSent, merge, newId, place, rankedTrails, renameTrail, replaceHike, toRow, withUuids, serializeJournal, parseJournal } = require('../src/journal.ts');
+const { hikedText } = require('../src/hikes.ts');
 const { comparisonBounds } = require('../src/ranking.ts');
 
 const empty = () => ({ hikes: [], saved: [], unsent: [] });
@@ -29,7 +30,7 @@ assert.deepEqual([names(laptop), database.size, laptop.unsent.length], ['a,b,c,d
 assert.equal(names(sync(empty(), database)), 'a,b,c,d', 'another device gets the same ranking');
 
 // A second device's own hikes join after the ones in each group. An identical review is not added twice, a different one is kept.
-let phone = sync(bringIn(empty(), [hike('b'), hike('e'), hike('a', 'Loved it', { notes: 'Again' }), hike('f', 'It was okay')]), database);
+let phone = sync(bringIn(empty(), [hike('b'), hike('e'), hike('a', 'Loved it', { location: 'Maine' }), hike('f', 'It was okay')]), database);
 assert.equal(names(phone), 'a,b,e,a,c,f,d');
 laptop = sync(laptop, database);
 assert.equal(names(laptop), 'a,b,e,a,c,f,d');
@@ -55,6 +56,24 @@ laptop = sync({ ...laptop, hikes: replaceHike(laptop.hikes, withPhotos), unsent:
 assert.deepEqual(sync(empty(), database).hikes[0].photos, withPhotos.photos);
 assert.deepEqual(parseJournal(serializeJournal(laptop)).hikes[0].photos, withPhotos.photos);
 
+// Repeat visits: one spot per trail, held by the newest visit, on every device.
+const spots = journal => rankedTrails(journal.hikes).map(item => item.notes ? `${item.name}:${item.notes}` : item.name).join();
+const visit = (notes, sentiment, hikedOn, minute) => ({ ...hike('Mount Si', sentiment, { notes, hikedOn }), id: newId(Date.UTC(2026, 11, 26, 10, minute)) });
+database = new Map();
+let si = [visit('first', 'Loved it', '2026-06-01', 0), hike('Rattlesnake Ledge'), hike('Lake 22', 'It was okay'), hike('Poo Poo Point', 'Not for me')].reduce((journal, item, i) => log(journal, item, i), empty());
+assert.equal(spots(si), 'Mount Si:first,Rattlesnake Ledge,Lake 22,Poo Poo Point');
+si = log(si, visit('second', 'It was okay', '2026-12-26', 1), 2); // Below Rattlesnake Ledge and Lake 22.
+assert.equal(spots(si), 'Rattlesnake Ledge,Lake 22,Mount Si:second,Poo Poo Point');
+si = log(si, visit('third, same day', 'Loved it', '2026-12-26', 2), 1);
+assert.equal(spots(si), 'Rattlesnake Ledge,Mount Si:third, same day,Lake 22,Poo Poo Point', 'the later one on a day counts');
+si = log(si, visit('old', 'Not for me', '2020-01-01', 3), 4);
+assert.equal(spots(si), 'Rattlesnake Ledge,Mount Si:third, same day,Lake 22,Poo Poo Point', 'an older visit does not move the trail');
+si = sync(si, database);
+assert.deepEqual([database.size, spots(sync(empty(), database))], [7, spots(si)], 'every visit is kept');
+assert.equal(rankedTrails(renameTrail(si.hikes, { name: 'mount si ' }, { name: 'Mt Si', location: 'King County' })).length, 4, 'a rename keeps visits together');
+assert.equal(hikedText(si.hikes.slice(0, 1)), 'Hiked Jun 1, 2026');
+assert.equal(hikedText([{ hikedOn: '2026-12-26' }, { hikedOn: '2026-06-01' }, {}]), 'Hiked 3 times · Dec 26, 2026 · Jun 1, 2026');
+
 // Half an emoji would make the database refuse the whole batch.
 assert.equal(toRow(hike('x', 'Loved it', { notes: 'ok \ud83c' })).notes, 'ok ');
 
@@ -69,14 +88,16 @@ for (let round = 0; round < 200; round++) {
     const sentiment = ['Loved it', 'It was okay', 'Not for me'][Math.floor(Math.random() * 3)];
     const action = Math.random();
     if (action < 0.5) {
-      const { low, high } = comparisonBounds(journal.hikes, sentiment);
+      // Sometimes another visit to a trail this device knows.
+      const again = Math.random() < 0.3 && journal.hikes[Math.floor(Math.random() * journal.hikes.length)];
+      const item = { ...hike(again ? again.name : `h${logged}`, sentiment), id: newId(1766500000000 + logged++) };
+      const { low, high } = comparisonBounds(rankedTrails(journal.hikes).filter(other => other.name !== item.name), sentiment);
       const rank = low + Math.floor(Math.random() * (high - low + 1));
-      const item = hike(`h${logged++}`, sentiment);
       journal = log(journal, item, rank);
-      assert.equal(journal.hikes[rank].id, item.id);
+      assert.equal(rankedTrails(journal.hikes)[rank].id, item.id);
     } else if (action < 0.7 && journal.hikes.length) {
       const item = { ...journal.hikes[Math.floor(Math.random() * journal.hikes.length)], sentiment };
-      const { low, high } = comparisonBounds(journal.hikes.filter(other => other.id !== item.id), sentiment);
+      const { low, high } = comparisonBounds(rankedTrails(journal.hikes).filter(other => other.name !== item.name), sentiment);
       journal = place({ ...journal, hikes: replaceHike(journal.hikes, item, low + Math.floor(Math.random() * (high - low + 1))) }, item.id);
     } else journal = sync(journal, database, Math.random() < 0.8);
     const order = journal.hikes.map(item => ['Loved it', 'It was okay', 'Not for me'].indexOf(item.sentiment));
@@ -88,4 +109,4 @@ for (let round = 0; round < 200; round++) {
   assert.deepEqual(devices[0].hikes.map(item => item.id), devices[1].hikes.map(item => item.id));
   assert.equal(devices[0].hikes.length, logged);
 }
-console.log('Bringing hikes into an account, retries, copies, rank numbers, and two devices sharing an account passed.');
+console.log('Bringing hikes into an account, retries, copies, rank numbers, repeat visits, and two devices sharing an account passed.');

@@ -6,14 +6,14 @@ import { colors, page, Press, ScorePill } from './HikeScreens';
 import { difficultyLabels, Hike } from './hikes';
 import { CALIBRATION_COUNT, personalScores } from './ranking';
 
-export function RankingsScreen({ hikes, onOpen, onAdd }: { hikes: Hike[]; onOpen: (hike: Hike) => void; onAdd: () => void }) {
+export function RankingsScreen({ hikes, visitsOf, onOpen, onAdd }: { hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onOpen: (hike: Hike) => void; onAdd: () => void }) {
   const unlocked = hikes.length >= CALIBRATION_COUNT;
   const scores = personalScores(hikes);
   return <ScrollView contentContainerStyle={[page, s.body]}>
     <Text accessibilityRole="header" style={s.title}>Your rankings</Text>
     <Text style={s.help}>The trails you love, in your own order.</Text>
     <View style={s.notice}><Feather name={unlocked ? 'check-circle' : 'lock'} size={22} color={colors.green} /><View style={s.grow}><Text style={s.name}>{unlocked ? 'Your scores are unlocked' : `${hikes.length}/7 hikes ranked`}</Text><Text style={s.help}>{unlocked ? 'Your comparisons shape these scores. They update with each new hike.' : 'Rank seven different hikes to reveal your personal scores. Keep comparing as you go.'}</Text></View></View>
-    {hikes.map((hike, index) => <Press key={hike.id} accessibilityRole="button" accessibilityLabel={`Rank ${index + 1}: ${hike.name}`} onPress={() => onOpen(hike)} style={s.row}><Text style={s.position}>{index + 1}</Text><View style={s.grow}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.sentiment}</Text></View>{unlocked ? <ScorePill score={scores.get(hike.id)!} sentiment={hike.sentiment} /> : <Feather name="lock" size={18} color={colors.muted} />}</Press>)}
+    {hikes.map((hike, index) => { const visits = visitsOf(hike).length; return <Press key={hike.id} accessibilityRole="button" accessibilityLabel={`Rank ${index + 1}: ${hike.name}`} onPress={() => onOpen(hike)} style={s.row}><Text style={s.position}>{index + 1}</Text><View style={s.grow}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.sentiment}{visits > 1 && ` · Hiked ${visits} times`}</Text></View>{unlocked ? <ScorePill score={scores.get(hike.id)!} sentiment={hike.sentiment} /> : <Feather name="lock" size={18} color={colors.muted} />}</Press>; })}
     {!hikes.length && <View style={s.empty}><Feather name="bar-chart-2" size={36} color={colors.green} /><Text style={s.emptyTitle}>Your favorite view goes first.</Text><Text style={s.help}>Log a hike, then compare it with the next one. Your own trail ranking will grow from there.</Text><Press accessibilityRole="button" onPress={onAdd} style={s.primary}><Text style={s.primaryText}>Add your first hike</Text></Press></View>}
   </ScrollView>;
 }

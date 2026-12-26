@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { difficultyLabels, formatDate, formatDuration, friendReviews, FriendReview, Hike } from './hikes';
+import { difficultyLabels, formatDate, formatDuration, friendReviews, FriendReview, Hike, hikedText } from './hikes';
 import { usePhotoLinks } from './hikePhotos';
 
 export const colors = {
@@ -105,7 +105,7 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+export function HikeDetails({ hike, earlier = [], avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; earlier?: Hike[]; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
@@ -115,11 +115,11 @@ export function HikeDetails({ hike, avatar, author = 'You', rank, onBack, onLog,
     <ScrollView contentContainerStyle={[page, s.detailContent]}>
       <Text accessibilityRole="header" style={s.detailTitle}>{hike.name}</Text>
       {hike.location && <Text style={s.detailLocation}>{hike.location}</Text>}{(hike.durationMinutes !== undefined || hike.lengthMiles !== undefined) && <Text style={s.detailLocation}>{[hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : null, hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : null].filter(Boolean).join(' / ')}</Text>}
-      {hike.hikedOn && <Text style={s.detailLocation}>Hiked {formatDate(hike.hikedOn)}</Text>}
+      {!!hikedText([hike, ...earlier]) && <Text style={s.detailLocation}>{hikedText([hike, ...earlier])}</Text>}
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
       {sample && hike.photo && <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View>}
       <View style={s.reviewSection}>
-        <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : 'Your review'}</Text>
+        <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : earlier.length ? 'Your newest visit' : 'Your review'}</Text>
         <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : 'Your score comes from comparisons within your list.'}</Text>
         <View style={s.review}>{sample
           ? <ReviewCard hike={hike} score={hike.score} when={hike.when} avatar={<View style={s.avatar}><Text style={s.initials}>{hike.initials}</Text></View>} author={hike.author} ranked={hike.name} />
@@ -128,7 +128,23 @@ export function HikeDetails({ hike, avatar, author = 'You', rank, onBack, onLog,
             {hike.photos?.length ? <HikePhotos photos={hike.photos} /> : <Text style={[s.notes, s.none]}>No photos added to this hike yet.</Text>}
           </ReviewCard>}</View>
       </View>
-      {!sample && <Press onPress={() => onEdit(hike)} accessibilityRole="button" accessibilityLabel="Edit this hike" style={s.editButton}><Feather name="edit-2" size={18} color={colors.green} /><Text style={s.editText}>Edit this hike</Text></Press>}
+      {!sample && <>
+        <Press onPress={() => onEdit(hike)} accessibilityRole="button" accessibilityLabel="Edit this hike" style={s.editButton}><Feather name="edit-2" size={18} color={colors.green} /><Text style={s.editText}>Edit this hike</Text></Press>
+        <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log another visit" style={[s.logButton, s.visitButton]}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log another visit</Text></Press>
+      </>}
+      {earlier.length > 0 && <View style={s.reviewSection}>
+        <Text accessibilityRole="header" style={s.sectionTitle}>Earlier visits</Text>
+        <Text style={s.sectionHelp}>Your score follows your newest visit.</Text>
+        {earlier.map(visit => {
+          const date = visit.hikedOn ? formatDate(visit.hikedOn) : 'Date not added';
+          return <View key={visit.id} style={s.visit}>
+            <View style={s.visitTop}><Text style={s.visitDate}>{date}</Text><Press accessibilityRole="button" accessibilityLabel={`Edit visit, ${date}`} onPress={() => onEdit(visit)} style={s.visitEdit}><Text style={s.editText}>Edit</Text></Press></View>
+            <Text style={s.reviewDetail}><Text style={[s.sentiment, { color: ratingColors[visit.sentiment ?? 'It was okay'].dark }]}>{visit.sentiment}</Text>{[difficultyLabels[visit.difficulty - 1], visit.durationMinutes !== undefined && formatDuration(visit.durationMinutes), visit.lengthMiles !== undefined && `${visit.lengthMiles} mi`].filter(Boolean).map(text => ` · ${text}`)}</Text>
+            {!!visit.notes && <Text style={s.notes}>{visit.notes}</Text>}
+            {!!visit.photos?.length && <HikePhotos photos={visit.photos} />}
+          </View>;
+        })}
+      </View>}
       {sample && <>
         <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log this hike" style={s.logButton}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log this hike</Text></Press>
         <Text style={s.logHelp}>Been here? Add your own ratings and notes.</Text>
@@ -166,5 +182,6 @@ const s = StyleSheet.create({
   reviewSection: { paddingTop: 30 }, review: { marginTop: 20 }, sectionTitle: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 }, sectionHelp: { color: colors.muted, fontSize: 14, marginTop: 6 },
   logButton: { backgroundColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   editButton: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, editText: { color: colors.green, fontSize: 16, fontWeight: '600' },
+  visitButton: { marginTop: 12 }, visit: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, visitTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, visitDate: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.ink }, visitEdit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' },
   logText: { color: colors.white, fontSize: 16, fontWeight: '600' }, logHelp: { color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, marginTop: 12 },
 });

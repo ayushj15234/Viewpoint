@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Hike } from './hikes';
-import { bringIn, insertHike, Journal, markSent, merge, newId, NewHike, parseJournal, place, replaceHike, serializeJournal, StorageProblem, toggle, withUuids } from './journal';
+import { bringIn, insertHike, Journal, markSent, merge, newId, NewHike, parseJournal, place, renameTrail, replaceHike, sameTrail, serializeJournal, StorageProblem, toggle, withUuids } from './journal';
 import { fetchHikes, sendHikes } from './supabase';
 
 // Saved trails and the hikes of someone who isn't signed in. An account's hikes are kept under its own key,
@@ -155,13 +155,17 @@ export function useJournal(userId?: string) {
       change(current => ranked({ ...current, hikes: insertHike(current.hikes, { ...hike, id }, rank) }, id));
       sync();
     },
-    // `rank` counts places in the list without this hike.
+    // `rank` counts places among the other trails.
     updateHike: (hike: Hike, rank?: number) => {
       change(current => {
-        const rankOrder = current.hikes.find(item => item.id === hike.id)?.rankOrder;
-        const next = { ...current, hikes: replaceHike(current.hikes, { ...hike, rankOrder }, rank) };
-        if (rank !== undefined) return ranked(next, hike.id);
-        return owner.current ? { ...next, unsent: [...new Set([...next.unsent, hike.id])] } : next;
+        const before = current.hikes.find(item => item.id === hike.id) ?? hike;
+        const renamed = before.name === hike.name && before.location === hike.location ? [] : current.hikes.filter(item => sameTrail(item, before)).map(item => item.id);
+        const next = {
+          ...current,
+          hikes: replaceHike(renameTrail(current.hikes, before, hike), { ...hike, rankOrder: before.rankOrder }, rank),
+          unsent: owner.current ? [...new Set([...current.unsent, ...renamed, hike.id])] : current.unsent,
+        };
+        return rank === undefined ? next : ranked(next, hike.id);
       });
       sync();
     },

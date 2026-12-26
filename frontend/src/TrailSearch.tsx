@@ -48,14 +48,17 @@ export function TrailSearch({ query, onQuery, hikes, onPick }: { query: string; 
     {done && results.trails && !trails.length && <Text style={s.help}>No hikes found for “{text}”. Check the spelling, or add it below.</Text>}
     {trails.map(trail => {
       const ranked = findHike(hikes, trail);
-      return <Press key={`${trail.name}|${trail.location}`} accessibilityRole="button" disabled={!!ranked} accessibilityState={{ disabled: !!ranked }} accessibilityLabel={`${trail.name}, ${trail.location ?? 'location unknown'}${ranked ? ', already ranked' : ''}`} onPress={() => onPick(trail)} style={s.row}>
+      return <Press key={`${trail.name}|${trail.location}`} accessibilityRole="button" accessibilityLabel={`${trail.name}, ${trail.location ?? 'location unknown'}${ranked ? `, ranked #${hikes.indexOf(ranked) + 1}, log another visit` : ''}`} onPress={() => onPick(trail)} style={s.row}>
         <View style={s.grow}><Text style={s.name}>{trail.name}</Text><Text style={s.rowHelp}>{trail.location ?? 'Location unknown'}</Text></View>
-        {ranked ? <Text style={s.rowHelp}>Ranked #{hikes.indexOf(ranked) + 1}</Text> : <Feather name="chevron-right" size={20} color={colors.green} />}
+        {ranked && <Text style={s.rowHelp}>Ranked #{hikes.indexOf(ranked) + 1}</Text>}<Feather name="chevron-right" size={20} color={colors.green} />
       </Press>;
     })}
-    {ready && (alreadyAdded ? <Text style={s.help}>“{alreadyAdded.name}” is already ranked #{hikes.indexOf(alreadyAdded) + 1}.</Text> : <Press accessibilityRole="button" accessibilityLabel={`Add ${text} myself`} onPress={() => onPick({ name: text })} style={[s.row, s.last]}>
+    {ready && alreadyAdded && !trails.some(trail => findHike(hikes, trail) === alreadyAdded) && <Press accessibilityRole="button" accessibilityLabel={`Log another visit to ${alreadyAdded.name}`} onPress={() => onPick(alreadyAdded)} style={[s.row, s.last]}>
+      <Feather name="plus" size={20} color={colors.green} /><View style={s.grow}><Text style={[s.name, s.add]}>Log another visit to “{alreadyAdded.name}”</Text><Text style={s.rowHelp}>{alreadyAdded.location ?? 'Location not added'} · Ranked #{hikes.indexOf(alreadyAdded) + 1}</Text></View>
+    </Press>}
+    {ready && !alreadyAdded && <Press accessibilityRole="button" accessibilityLabel={`Add ${text} myself`} onPress={() => onPick({ name: text })} style={[s.row, s.last]}>
       <Feather name="plus" size={20} color={colors.green} /><View style={s.grow}><Text style={[s.name, s.add]}>Add “{text}” myself</Text><Text style={s.rowHelp}>For hikes the search can’t find</Text></View>
-    </Press>)}
+    </Press>}
     <View style={s.credits}>
       <Press accessibilityRole="link" onPress={() => Linking.openURL('https://www.geoapify.com/')} style={s.credit}><Text style={s.creditText}>Powered by Geoapify</Text></Press>
       <Press accessibilityRole="link" onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={s.credit}><Text style={s.creditText}>© OpenStreetMap contributors</Text></Press>

@@ -82,3 +82,8 @@ function dateParts(text: string) {
 
 export const validDate = (text: string) => dateParts(text) !== undefined;
 export const formatDate = (text: string) => dateParts(text)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) ?? '';
+// "Hiked Mar 1, 2026", or "Hiked 2 times · Dec 26, 2026 · Mar 1, 2026". A visit without a date only counts.
+export function hikedText(visits: Hike[]) {
+  const dates = visits.flatMap(visit => visit.hikedOn ? formatDate(visit.hikedOn) : []);
+  return visits.length > 1 ? [`Hiked ${visits.length} times`, ...dates].join(' · ') : dates.length ? `Hiked ${dates[0]}` : '';
+}
