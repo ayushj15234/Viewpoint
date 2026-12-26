@@ -317,6 +317,24 @@ async page => {
   check(await laptop.ranks() === '', 'A second account does not see the first one’s hikes');
   check(!(await page.evaluate(() => JSON.stringify(localStorage))).includes('Mailbox'), 'No trace of the first account is left');
   await laptop.log('Ebey Landing');
+  // A second visit reaches another device, which keeps one spot with the newest rating and shows both.
+  await laptop.button('Log a hike').click();
+  await laptop.field('Search for your hike').fill('Ebey Landing');
+  await laptop.button('Log another visit to Ebey Landing').click();
+  await page.getByRole('radio', { name: 'Not for me', exact: true }).click();
+  await page.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
+  await laptop.button('Save').click();
+  await laptop.openTab('Profile');
+  await laptop.shown('Saved to your account');
+  const tablet = await prepare(await (await page.context().browser().newContext()).newPage());
+  await tablet.tab.goto(site);
+  await tablet.signIn(people.ben);
+  await tablet.shown('Saved to your account');
+  check(await tablet.ranks() === 'Ebey Landing', 'Two visits share one spot');
+  await tablet.shown('Not for me · Hiked 2 times');
+  await tablet.button('See all 2 ratings of Ebey Landing').click();
+  await tablet.tab.getByRole('dialog').getByText('Loved it', { exact: true }).waitFor();
+  await tablet.tab.getByRole('dialog').getByText('Not for me · Newest', { exact: true }).waitFor();
 
   // A second tab follows along when this one signs out.
   const second = await prepare(await page.context().newPage());
@@ -383,5 +401,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, two tabs, bio and photo, photos on hikes, other people’s access to them, both Google buttons' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, both Google buttons' };
 }
