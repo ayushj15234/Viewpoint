@@ -46,19 +46,19 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, vi
   const current = editing ? hikes.find(hike => sameTrail(hike, editing)) : trail && findHike(hikes, trail);
   const others = hikes.filter(hike => hike !== current);
   const clash = editing && trail && findHike(others, trail);
-  // The newest visit holds the trail's spot, so an older one is saved without comparing.
+  // The newest visit holds the trail's spot, so an older one gets a score of its own but never moves the trail.
   const otherVisit = current && visitsOf(current).find(visit => visit.id !== editing?.id);
   const isNewest = !otherVisit || newestFirst({ id: editing?.id ?? newId(), hikedOn: hikedOn.trim() }, otherVisit) < 0;
   const range = comparisonBounds(others, sentiment);
-  const keepsRank = !isNewest || Boolean(current && sentiment === current.sentiment);
+  const sameRating = Boolean(editing && sentiment === editing.sentiment && (!isNewest || current?.id === editing.id));
+  const keepsRank = sameRating || Boolean(current && sentiment === current.sentiment);
   const timeChanged = time.hours.trim() !== initialTime.hours || time.minutes.trim() !== initialTime.minutes;
   // An untouched time keeps its exact saved value.
   const duration = timeChanged ? readDuration(time.hours, time.minutes) : editing?.durationMinutes;
   function rate() {
     if (!canContinue) return;
     if (!keepsRank) narrow(range);
-    else if (editing && sentiment === editing.sentiment && (!isNewest || current?.id === editing.id)) save();
-    else save(isNewest ? hikes.indexOf(current!) : range.high);
+    else save(sameRating ? undefined : hikes.indexOf(current!));
   }
   // Each comparison halves the range. When nothing is left to compare, the hike has its rank.
   function narrow(next: { low: number; high: number }) {
@@ -152,13 +152,13 @@ export function LogHikeSheet({ visible, userId, initialTrail, editing, hikes, vi
               </View> : picked}
               {clash && <Text accessibilityRole="alert" style={s.fieldError}>You already logged another hike with this name and place.</Text>}
               {current && !editing && <Text style={s.help}>You’ve been here before. {hikedText(visitsOf(current))}{hikedText(visitsOf(current)) && '. '}It’s ranked #{hikes.indexOf(current) + 1}, and you said “{current.sentiment}”.</Text>}
-              {!isNewest && <Text style={s.help}>Your ranking follows your newest visit, so this one won’t change it.</Text>}
+              {!isNewest && <Text style={s.help}>Your ranking follows your newest visit, so this one won’t change it. It still gets its own score.</Text>}
               <View style={s.card}><Text style={s.label}>How was it?</Text><View style={s.ratings}>{(['Loved it', 'It was okay', 'Not for me'] as const).map(value => {
                 const chosen = sentiment === value;
                 return <Press key={value} accessibilityRole="radio" accessibilityLabel={value} accessibilityState={{ checked: chosen }} onPress={() => setSentiment(value)} style={s.ratingOption}><View style={[s.circle, { borderColor: ratingColors[value].dark, backgroundColor: ratingColors[value][chosen ? 'dark' : 'soft'] }]}>{chosen && <Feather name="check" size={28} color={colors.white} />}</View><Text style={[s.ratingText, { color: ratingColors[value].dark }, chosen && s.chosenText]}>{value}</Text></Press>;
               })}</View>
-                {isNewest && keepsRank && range.low !== range.high && <Press accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} disabled={!canContinue} onPress={() => narrow(range)} style={[s.textButton, s.again]}><Text style={[s.link, !canContinue && s.disabled]}>Compare again</Text></Press>}
-                {current && sentiment && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
+                {keepsRank && range.low !== range.high && <Press accessibilityRole="button" accessibilityState={{ disabled: !canContinue }} disabled={!canContinue} onPress={() => narrow(range)} style={[s.textButton, s.again]}><Text style={[s.link, !canContinue && s.disabled]}>Compare again</Text></Press>}
+                {current && isNewest && sentiment && !keepsRank && <Text style={[s.help, s.again]}>A new rating moves this hike, so its rank will change.</Text>}
               </View>
               <View style={s.card}><Text style={s.label}>How hard did it feel?</Text><View style={s.chips}>{difficultyLabels.map((option, i) => <Press key={option} accessibilityRole="radio" accessibilityLabel={`Difficulty: ${option}`} accessibilityState={{ checked: difficulty === i + 1 }} onPress={() => setDifficulty(i + 1)} style={[s.chip, difficulty === i + 1 && s.chosenChip]}><Text style={[s.chipText, difficulty === i + 1 && s.chosenChipText]}>{option}</Text></Press>)}</View></View>
               <PhotoPicker userId={userId} photos={photos} busy={addingPhotos} onBusy={setAddingPhotos} onAdd={addPhoto} onRemove={path => setPhotos(current => current.filter(item => item !== path))} />

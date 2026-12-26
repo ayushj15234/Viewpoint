@@ -1,5 +1,5 @@
 import { Hike, validDate } from './hikes';
-import { comparisonBounds } from './ranking';
+import { comparisonBounds, personalScore } from './ranking';
 
 export type NewHike = Omit<Hike, 'id'>;
 // `unsent` lists the hikes that still have to reach the account.
@@ -28,6 +28,8 @@ export function rankedTrails(hikes: Hike[]): Hike[] {
   }
   return hikes.filter(hike => newest.get(trailKey(hike)) === hike);
 }
+// Each visit keeps its own place in the list, so it has the score the trail would have if that visit still held the spot.
+export const visitScore = (hikes: Hike[], visit: Hike) => personalScore(visit.id, rankedTrails(hikes.filter(hike => hike.id === visit.id || !sameTrail(hike, visit))));
 
 // The order of the list is the ranking, so adding a hike means placing it at its rank among the other trails.
 export function insertHike(hikes: Hike[], hike: Hike, rank: number) {

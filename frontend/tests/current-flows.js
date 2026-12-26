@@ -170,6 +170,11 @@ async page => {
   await dialog.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
   await save.click();
   await dialog.waitFor({ state: 'hidden' });
+  // Pressing the rating shows the one from every visit.
+  await page.getByRole('button', { name: 'See all 3 ratings of Test Trail 1', exact: true }).click();
+  await dialog.getByText('Jul 4, 2025', { exact: true }).waitFor();
+  check(await dialog.getByText(/^(10\.0|7\.0|4\.0)$/).allInnerTexts().then(all => all.join()) === '10.0,7.0,4.0', 'Each visit shows its own score');
+  await dialog.getByRole('button', { name: 'Close ratings', exact: true }).click();
   await page.getByRole('button', { name: /Test Trail 1.*Hiked 3 times.*Jul 4, 2025/ }).click();
   await page.getByText('Test Trail 1 #1 of 7', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'Edit visit, Jul 4, 2025', exact: true }).click();

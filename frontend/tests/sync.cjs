@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const ts = require('typescript');
 const fs = require('node:fs');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, filename);
-const { bringIn, fromRow, insertHike, markSent, merge, newId, place, rankedTrails, renameTrail, replaceHike, toRow, withUuids, serializeJournal, parseJournal } = require('../src/journal.ts');
+const { bringIn, fromRow, insertHike, markSent, merge, newId, place, rankedTrails, renameTrail, replaceHike, toRow, visitScore, withUuids, serializeJournal, parseJournal } = require('../src/journal.ts');
 const { hikedText } = require('../src/hikes.ts');
 const { comparisonBounds } = require('../src/ranking.ts');
 
@@ -68,6 +68,8 @@ si = log(si, visit('third, same day', 'Loved it', '2026-12-26', 2), 1);
 assert.equal(spots(si), 'Rattlesnake Ledge,Mount Si:third, same day,Lake 22,Poo Poo Point', 'the later one on a day counts');
 si = log(si, visit('old', 'Not for me', '2020-01-01', 3), 4);
 assert.equal(spots(si), 'Rattlesnake Ledge,Mount Si:third, same day,Lake 22,Poo Poo Point', 'an older visit does not move the trail');
+const loved = ['Tiger Mountain', 'Little Si', 'Wallace Falls', 'Heather Lake'].reduce((journal, name) => log(journal, hike(name), 0), si);
+assert.deepEqual(['third, same day', 'second', 'first', 'old'].map(notes => visitScore(loved.hikes, loved.hikes.find(item => item.notes === notes))), [7, 4.5, 10, 0], 'every visit keeps a score of its own');
 si = sync(si, database);
 assert.deepEqual([database.size, spots(sync(empty(), database))], [7, spots(si)], 'every visit is kept');
 assert.equal(rankedTrails(renameTrail(si.hikes, { name: 'mount si ' }, { name: 'Mt Si', location: 'King County' })).length, 4, 'a rename keeps visits together');

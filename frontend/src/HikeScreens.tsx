@@ -19,6 +19,24 @@ export function ScorePill({ score, sentiment = 'It was okay' }: { score: number;
   return <View style={[s.pill, { backgroundColor: ratingColors[sentiment].soft }]}><Text style={[s.pillText, { color: ratingColors[sentiment].dark }]}>{score.toFixed(1)}</Text></View>;
 }
 
+// Opens the ratings of every visit. A trail with one visit has nothing more to show.
+export function RatingButton({ hike, visits, onPress, children }: { hike: Hike; visits: number; onPress: (hike: Hike) => void; children: React.ReactNode }) {
+  return visits > 1 ? <Press accessibilityRole="button" accessibilityLabel={`See all ${visits} ratings of ${hike.name}`} onPress={() => onPress(hike)} style={s.ratingButton}>{children}<Text style={s.ratingLink}>History</Text></Press> : <>{children}</>;
+}
+
+export function RatingHistory({ visits, scoreOf, onClose }: { visits: Hike[]; scoreOf: (visit: Hike) => number | undefined; onClose: () => void }) {
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <View style={s.historyBackdrop}><View style={s.history}>
+      <View style={s.visitTop}><Text accessibilityRole="header" style={[s.sectionTitle, s.visitDate]}>Your ratings of {visits[0].name}</Text><Press accessibilityRole="button" accessibilityLabel="Close ratings" onPress={onClose} style={s.viewerButton}><Feather name="x" size={24} color={colors.green} /></Press></View>
+      <Text style={s.sectionHelp}>Your newest visit sets its place in your ranking. Older scores show where each visit would place today.</Text>
+      <ScrollView>{visits.map((visit, index) => { const score = scoreOf(visit); return <View key={visit.id} style={[s.visit, s.historyRow]}>
+        <View style={s.personCopy}><Text style={s.visitDate}>{visit.hikedOn ? formatDate(visit.hikedOn) : 'Date not added'}</Text><Text style={s.reviewDetail}><Text style={[s.sentiment, { color: ratingColors[visit.sentiment ?? 'It was okay'].dark }]}>{visit.sentiment}</Text>{index === 0 && ' · Newest'}</Text></View>
+        {score === undefined ? <Feather name="lock" size={18} color={colors.muted} /> : <ScorePill score={score} sentiment={visit.sentiment} />}
+      </View>; })}</ScrollView>
+    </View></View>
+  </Modal>;
+}
+
 // Keeps pages at a readable width on laptops. Phones are narrower than this, so nothing changes there.
 export const page = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
 
@@ -105,7 +123,7 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, earlier = [], avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; earlier?: Hike[]; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+export function HikeDetails({ hike, earlier = [], scoreOf, onRating, avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; earlier?: Hike[]; scoreOf: (visit: Hike) => number | undefined; onRating: (hike: Hike) => void; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
@@ -134,11 +152,12 @@ export function HikeDetails({ hike, earlier = [], avatar, author = 'You', rank, 
       </>}
       {earlier.length > 0 && <View style={s.reviewSection}>
         <Text accessibilityRole="header" style={s.sectionTitle}>Earlier visits</Text>
-        <Text style={s.sectionHelp}>Your score follows your newest visit.</Text>
+        <Press accessibilityRole="button" accessibilityLabel={`See all ${earlier.length + 1} ratings of ${hike.name}`} onPress={() => onRating(hike)} style={s.visitEdit}><Text style={[s.editText, s.historyLink]}>See all ratings</Text></Press>
         {earlier.map(visit => {
+          const score = scoreOf(visit);
           const date = visit.hikedOn ? formatDate(visit.hikedOn) : 'Date not added';
           return <View key={visit.id} style={s.visit}>
-            <View style={s.visitTop}><Text style={s.visitDate}>{date}</Text><Press accessibilityRole="button" accessibilityLabel={`Edit visit, ${date}`} onPress={() => onEdit(visit)} style={s.visitEdit}><Text style={s.editText}>Edit</Text></Press></View>
+            <View style={s.visitTop}><Text style={s.visitDate}>{date}</Text>{score !== undefined && <ScorePill score={score} sentiment={visit.sentiment} />}<Press accessibilityRole="button" accessibilityLabel={`Edit visit, ${date}`} onPress={() => onEdit(visit)} style={s.visitEdit}><Text style={s.editText}>Edit</Text></Press></View>
             <Text style={s.reviewDetail}><Text style={[s.sentiment, { color: ratingColors[visit.sentiment ?? 'It was okay'].dark }]}>{visit.sentiment}</Text>{[difficultyLabels[visit.difficulty - 1], visit.durationMinutes !== undefined && formatDuration(visit.durationMinutes), visit.lengthMiles !== undefined && `${visit.lengthMiles} mi`].filter(Boolean).map(text => ` · ${text}`)}</Text>
             {!!visit.notes && <Text style={s.notes}>{visit.notes}</Text>}
             {!!visit.photos?.length && <HikePhotos photos={visit.photos} />}
@@ -182,6 +201,8 @@ const s = StyleSheet.create({
   reviewSection: { paddingTop: 30 }, review: { marginTop: 20 }, sectionTitle: { color: colors.ink, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 }, sectionHelp: { color: colors.muted, fontSize: 14, marginTop: 6 },
   logButton: { backgroundColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   editButton: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 12, minHeight: 52, padding: 15, marginTop: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, editText: { color: colors.green, fontSize: 16, fontWeight: '600' },
-  visitButton: { marginTop: 12 }, visit: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, visitTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, visitDate: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.ink }, visitEdit: { minWidth: 48, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  ratingButton: { minWidth: 64, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 2 }, ratingLink: { fontSize: 13, fontWeight: '600', color: colors.green }, historyLink: { alignSelf: 'flex-start' },
+  historyBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(32, 56, 44, 0.45)' }, history: { width: '100%', maxWidth: 440, maxHeight: '80%', padding: 20, borderRadius: 16, backgroundColor: colors.cream }, historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  visitButton: { marginTop: 12 }, visit: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, visitTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, visitDate: { flex: 1, fontSize: 17, fontWeight: '600', color: colors.ink }, visitEdit: { minWidth: 56, minHeight: 48, alignItems: 'flex-end', justifyContent: 'center' },
   logText: { color: colors.white, fontSize: 16, fontWeight: '600' }, logHelp: { color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 20, marginTop: 12 },
 });

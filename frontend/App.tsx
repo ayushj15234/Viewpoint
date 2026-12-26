@@ -6,14 +6,14 @@ import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { friendReviews, Hike, FriendReview } from './src/hikes';
 import { returnedFromSignIn, useAccount } from './src/account';
 import { AccountScreen } from './src/AccountScreen';
-import { NewHike, rankedTrails, sameTrail, visitsTo } from './src/journal';
+import { NewHike, rankedTrails, sameTrail, visitScore, visitsTo } from './src/journal';
 import { useJournal } from './src/useJournal';
 import { LogHikeSheet } from './src/LogHikeSheet';
 import { Trail } from './src/hikeSearch';
 import { ProfilePhoto } from './src/ProfilePhoto';
 import { YourLists } from './src/YourLists';
 import { personalScore } from './src/ranking';
-import { colors, HikeDetails, Press } from './src/HikeScreens';
+import { colors, HikeDetails, Press, RatingHistory } from './src/HikeScreens';
 import { HomeScreen, SettingsScreen } from './src/HomeScreen';
 import { RankingsScreen, ProfileScreen } from './src/PersonalScreens';
 import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
@@ -24,6 +24,8 @@ export default function App() {
   // Every screen ranks trails. `hikes` also holds the earlier visits to them.
   const trails = useMemo(() => rankedTrails(hikes), [hikes]);
   const visitsOf = (hike: Hike) => visitsTo(hikes, hike);
+  const scoreOf = (visit: Hike) => visitScore(hikes, visit);
+  const [ratingsOf, setRatingsOf] = useState<Hike | null>(null);
   const status = !user ? 'Saved on this device · Not signed in' : unreachable ? 'Can’t reach your account right now' : unsent ? 'Saving to your account…' : 'Saved to your account';
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
@@ -65,17 +67,18 @@ export default function App() {
         <View style={s.row}>
           {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings && !account} />}
           <View style={s.flex}>
-            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} earlier={logged ? visitsOf(selectedHike).slice(1) : []} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={trails.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, trails)} rankedCount={trails.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} earlier={logged ? visitsOf(selectedHike).slice(1) : []} scoreOf={scoreOf} onRating={setRatingsOf} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={trails.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, trails)} rankedCount={trails.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
             <View style={[s.flex, (account || settings || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
               <View style={[s.flex, wide && s.wideScreen]}>
-                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={trails} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={trails} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={trails} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
               </View>
               {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} />}
             </View>
           </View>
         </View>
+        {ratingsOf && visitsOf(ratingsOf).length > 0 && <RatingHistory visits={visitsOf(ratingsOf)} scoreOf={scoreOf} onClose={() => setRatingsOf(null)} />}
         <LogHikeSheet key={log.id} visible={log.open} userId={user?.id} initialTrail={log.trail} editing={log.editing} hikes={trails} visitsOf={visitsOf} onSave={saveHike} onClose={() => setLog(current => ({ ...current, open: false }))} />
       </SafeAreaView>
     </SafeAreaProvider>
