@@ -66,7 +66,7 @@ export function HikePhoto({ uri, label, whole = false }: { uri?: string | null; 
 }
 
 // Small photos under a review. Tapping one opens it large.
-function HikePhotos({ photos }: { photos: string[] }) {
+export function HikePhotos({ photos }: { photos: string[] }) {
   const [open, setOpen] = useState<number>();
   const link = usePhotoLinks(photos);
   const shown = open === undefined ? undefined : photos[open];
@@ -84,7 +84,7 @@ function HikePhotos({ photos }: { photos: string[] }) {
 }
 
 // One person's review: who ranked it, the score in a circle, then notes and photos. The feed and your own hikes share it.
-function ReviewCard({ hike, avatar, author, ranked, place, when, score, short = false, children }: { hike: Hike; avatar: React.ReactNode; author: string; ranked: string; place?: string; when?: string; score?: number; short?: boolean; children?: React.ReactNode }) {
+export function ReviewCard({ hike, avatar, author, ranked, place, when, score, short = false, children }: { hike: Hike; avatar: React.ReactNode; author: string; ranked: string; place?: string; when?: string; score?: number; short?: boolean; children?: React.ReactNode }) {
   const rating = ratingColors[hike.sentiment ?? 'It was okay'];
   return <View>
     <View style={s.person}>
@@ -102,6 +102,11 @@ function ReviewCard({ hike, avatar, author, ranked, place, when, score, short = 
   </View>;
 }
 
+export function SaveButton({ name, saved, onPress }: { name: string; saved: boolean; onPress: () => void }) {
+  return <Press accessibilityRole="button" accessibilityLabel={`${saved ? 'Remove' : 'Save'} ${name} ${saved ? 'from' : 'to'} Next up`} accessibilityState={{ selected: saved }} onPress={onPress} style={s.save}><Feather name={saved ? 'check' : 'bookmark'} size={20} color={colors.green} /><Text style={s.saveText}>{saved ? 'In Next up' : 'Save to Next up'}</Text></Press>;
+}
+
+// The sample feed, for people who aren't signed in.
 export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [], onSave }: { onOpen: (hike: FriendReview) => void; header?: React.ReactNode; reviews?: FriendReview[]; saved?: string[]; onSave?: (id: string) => void }) {
   return <ScrollView contentContainerStyle={[page, s.feed]}>
     {header}
@@ -117,7 +122,7 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
           {review.photo && <View style={s.thumbs}><View style={s.thumb}><HikePhoto uri={review.photo} label="Illustrative mountain scenery; not a verified photo of this hike" /></View></View>}
         </ReviewCard>
       </Press>
-      {onSave && <Press accessibilityRole="button" accessibilityLabel={`${saved.includes(review.id) ? 'Remove' : 'Save'} ${review.name} ${saved.includes(review.id) ? 'from' : 'to'} Next up`} accessibilityState={{ selected: saved.includes(review.id) }} onPress={() => onSave(review.id)} style={s.save}><Feather name={saved.includes(review.id) ? 'check' : 'bookmark'} size={20} color={colors.green} /><Text style={s.saveText}>{saved.includes(review.id) ? 'In Next up' : 'Save to Next up'}</Text></Press>}
+      {onSave && <SaveButton name={review.name} saved={saved.includes(review.id)} onPress={() => onSave(review.id)} />}
     </View>)}
     {reviews.length > 0 && <Text style={s.end}>You’re all caught up on the sample feed.</Text>}
   </ScrollView>;

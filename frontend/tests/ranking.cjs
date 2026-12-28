@@ -70,7 +70,10 @@ assert.deepEqual([45, 60, 135, 90.5, 0.25, 119.999].map(formatDuration), ['45 mi
 assert.deepEqual([['2', '15'], ['', '45'], ['3', ''], ['1.5', ''], ['1,5', '0'], ['', '90'], ['', ' ']].map(([h, m]) => readDuration(h, m)), [135, 45, 180, 90, 90, 90, undefined]);
 for (const [h, m] of [['0', '0'], ['-1', '30'], ['1', 'x'], ['', '-5']]) assert.equal(readDuration(h, m), null, `${h}:${m}`);
 for (let total = 1; total <= 1500; total++) { const { hours, minutes } = splitMinutes(total); assert.equal(readDuration(String(hours), String(minutes)), total); }
-const { validDate, formatDate, today } = require('../src/hikes.ts');
+const { validDate, formatDate, today, loggedText } = require('../src/hikes.ts');
+const at = (month, day, hour) => new Date(2026, month - 1, day, hour);
+assert.deepEqual([at(12, 28, 1), at(12, 27, 23), at(12, 22, 12), at(12, 21, 12), at(12, 29, 0)].map(time => loggedText(time.toISOString(), at(12, 28, 9))), ['today', 'yesterday', '6 days ago', 'Dec 21, 2026', 'today']);
+assert.equal(loggedText(at(3, 7, 12).toISOString(), at(3, 9, 0)), '2 days ago', 'a clock change doesn’t shift the day');
 for (const text of ['2026-12-23', '2024-02-29', '1900-01-01']) assert.ok(validDate(text), text);
 for (const text of ['', '2026-02-29', '2026-13-01', '2026-1-5', '12/23/2026', '0026-12-23', 'incomplete']) assert.ok(!validDate(text), text);
 assert.equal(formatDate('2026-03-01'), 'Mar 1, 2026');

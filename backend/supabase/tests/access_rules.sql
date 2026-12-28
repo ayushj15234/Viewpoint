@@ -142,6 +142,26 @@ begin
     end;
   end loop;
 
+  -- Wanted trails are only for their owner. Not even an accepted follower sees them.
+  perform pg_temp.check_as('owner', '1', 'insert into public.wanted_trails (name, location) values (''Mount Si'', ''Washington'')');
+  perform pg_temp.check_as('owner', '1', 'select * from public.wanted_trails');
+  perform pg_temp.check_as('owner', 'denied', 'update public.wanted_trails set name = ''Changed''');
+  foreach person in array array['follower', 'pending', 'stranger'] loop
+    perform pg_temp.check_as(person, '0', 'select * from public.wanted_trails');
+    perform pg_temp.check_as(person, '0', 'delete from public.wanted_trails');
+    perform pg_temp.check_as(person, 'denied', 'insert into public.wanted_trails (user_id, name) values (' || owner || ', ''Planted'')');
+  end loop;
+  perform pg_temp.check_as('visitor', 'denied', 'select * from public.wanted_trails');
+  perform pg_temp.check_as('visitor', 'denied', 'insert into public.wanted_trails (name) values (''Planted'')');
+  perform pg_temp.check_as('visitor', 'denied', 'delete from public.wanted_trails');
+  begin
+    perform pg_temp.check_as('owner', '1', 'insert into public.wanted_trails (name, location) values ('' mount si'', ''washington'')');
+    raise exception 'The same trail is on the list twice';
+  exception when unique_violation then
+    perform set_config('role', 'none', true);
+  end;
+  perform pg_temp.check_as('owner', '1', 'delete from public.wanted_trails');
+
   -- Removing a follower ends their access at once.
   perform pg_temp.check_as('owner', '1', 'delete from public.follows where follower_id = ' || follower);
   perform pg_temp.check_as('follower', '0', 'select * from public.hikes where id = ' || hike);

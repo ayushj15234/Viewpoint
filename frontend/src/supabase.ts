@@ -60,6 +60,19 @@ export async function fetchHikes(userId: string): Promise<Hike[]> {
   return (rows as HikeRow[]).map(fromRow);
 }
 
+export type SharedHike = { hike: Hike; userId: string; loggedAt: string };
+// Every hike of the people this person follows. The access rules leave out everyone else's.
+export async function fetchFriendsHikes(me: string): Promise<SharedHike[]> {
+  const all: (HikeRow & { user_id: string; created_at: string })[] = [];
+  // Supabase returns at most 1,000 rows at a time, and scores need a person's whole list.
+  for (let more = true; more;) {
+    const rows = await withTimeout(signal => supabase.from('hikes').select('*').neq('user_id', me).order('rank_order').order('id').range(all.length, all.length + 999).abortSignal(signal)) as typeof all;
+    all.push(...rows);
+    more = rows.length === 1000;
+  }
+  return all.map(row => ({ hike: fromRow(row), userId: row.user_id, loggedAt: row.created_at }));
+}
+
 // Adds new hikes and updates ones the account already has.
 export async function sendHikes(userId: string, hikes: Hike[]) {
   // Someone else may have signed in while the rating form was open. The database refuses photos from another account.

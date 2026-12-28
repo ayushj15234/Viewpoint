@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, page, Press, RatingButton, ScorePill } from './HikeScreens';
 import { difficultyLabels, formatDuration, Hike, hikedText } from './hikes';
+import { Trail } from './hikeSearch';
+import { useWanted } from './useWanted';
+import { WantedList } from './WantedList';
 import { CALIBRATION_COUNT, filterHikes, ListFilters, personalScore } from './ranking';
 
 const empty: ListFilters = { location: '', difficulty: 0, duration: 0, length: 0 };
-export function YourLists({ hikes, visitsOf, onRating, saved, onOpen }: { hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onRating: (hike: Hike) => void; saved: Hike[]; onOpen: (hike: Hike) => void }) {
-  const [source, setSource] = useState('Ranked');
+export function YourLists({ start = 'Ranked', saves, onLog, hikes, visitsOf, onRating, saved, onOpen }: { start?: string; saves?: ReturnType<typeof useWanted>; onLog: (trail: Trail) => void; hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onRating: (hike: Hike) => void; saved: Hike[]; onOpen: (hike: Hike) => void }) {
+  const [source, setSource] = useState(start);
   const [filters, setFilters] = useState(empty);
   const matches = filterHikes(source === 'Ranked' ? hikes : saved, filters);
   function choices<K extends keyof ListFilters>(key: K, values: { label: string; value: ListFilters[K] }[]) {
@@ -15,6 +18,7 @@ export function YourLists({ hikes, visitsOf, onRating, saved, onOpen }: { hikes:
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[page, s.body]}>
     <Text accessibilityRole="header" style={s.title}>Your lists</Text><Text style={s.help}>Your trails, sorted for the kind of day you want.</Text>
     <View style={s.choices}>{['Ranked', 'Want to hike'].map(item => <Press key={item} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityState={{ selected: source === item }} style={[s.choice, source === item && s.selected]} onPress={() => setSource(item)}><Text style={[s.choiceText, source === item && s.selectedText]}>{item}</Text></Press>)}</View>
+    {source === 'Want to hike' && saves ? <WantedList saves={saves} hikes={hikes} onLog={onLog} /> : <>
     <View style={s.calibration}><Text style={s.label}>{hikes.length < CALIBRATION_COUNT ? `Your scores unlock at 7 hikes · ${hikes.length}/7` : 'Your personal scores are unlocked'}</Text><Text style={s.help}>{hikes.length < CALIBRATION_COUNT ? 'Log and compare seven different hikes to reveal your scores. Your list stays available while we learn your preferences.' : 'Scores reflect your comparisons and update as you rank more hikes.'}</Text></View>
     <Text style={s.label}>Location</Text><TextInput accessibilityLabel="Filter by location" placeholder="Any location" placeholderTextColor={colors.muted} value={filters.location} onChangeText={location => setFilters(current => ({ ...current, location }))} style={s.input} />
     <Text style={s.label}>Difficulty</Text>{choices('difficulty', [{ label: 'Any', value: 0 }, ...difficultyLabels.map((label, i) => ({ label, value: i + 1 }))])}
@@ -25,6 +29,7 @@ export function YourLists({ hikes, visitsOf, onRating, saved, onOpen }: { hikes:
     {matches.map(hike => { const score = personalScore(hike.id, hikes); const visits = source === 'Ranked' ? visitsOf(hike) : []; const visited = hikedText(visits); return <View key={hike.id} style={s.row}><Press accessibilityRole="button" onPress={() => onOpen(hike)} style={{ flex: 1 }}><View style={{ flex: 1 }}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : 'Duration not added'} · {hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : 'Length not added'}</Text>{!!visited && <Text style={s.help}>{visited}</Text>}</View></Press><RatingButton hike={hike} visits={visits.length} onPress={onRating}>{source === 'Ranked' && score !== undefined ? <ScorePill score={score} sentiment={hike.sentiment} /> : <Text style={s.score}>{source === 'Ranked' ? 'Locked' : 'Saved'}</Text>}</RatingButton></View>; })}
     {!matches.length && <Text style={s.empty}>No hikes match yet. Add a hike, save one from the feed, or loosen your filters.</Text>}
     <Text style={s.help}>Your lists and rankings are saved automatically.</Text>
+    </>}
   </ScrollView>;
 }
 const s = StyleSheet.create({

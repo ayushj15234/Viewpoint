@@ -82,6 +82,12 @@ function dateParts(text: string) {
 
 export const validDate = (text: string) => dateParts(text) !== undefined;
 export const formatDate = (text: string) => dateParts(text)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) ?? '';
+// "today", "yesterday", "3 days ago", then the date, on this person's calendar.
+export function loggedText(time: string, now = new Date()) {
+  const day = today(new Date(time));
+  const days = Math.round((dateParts(today(now))!.getTime() - dateParts(day)!.getTime()) / 86400000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : formatDate(day);
+}
 // "Hiked Mar 1, 2026", or "Hiked 2 times · Dec 26, 2026 · Mar 1, 2026". A visit without a date only counts.
 export function hikedText(visits: Hike[]) {
   const dates = visits.flatMap(visit => visit.hikedOn ? formatDate(visit.hikedOn) : []);

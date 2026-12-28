@@ -9,10 +9,11 @@ import { findState, knownTrails, MIN_QUERY, searchTrails, Trail, usualState } fr
 type Results = { query: string; state?: string; trails?: Trail[]; failed?: boolean };
 
 // The first step of logging: find the hike by name and pick it, or add it by hand.
-export function TrailSearch({ query, onQuery, hikes, onPick }: { query: string; onQuery: (query: string) => void; hikes: Hike[]; onPick: (trail: Trail) => void }) {
+// `near` picks the state to start with.
+export function TrailSearch({ title = 'Which hike did you do?', query, onQuery, hikes, near = hikes, onPick }: { title?: string; query: string; onQuery: (query: string) => void; hikes: Hike[]; near?: Hike[]; onPick: (trail: Trail) => void }) {
   const [results, setResults] = useState<Results>({ query: '' });
   const [attempt, setAttempt] = useState(0);
-  const [stateText, setStateText] = useState(() => usualState(hikes) ?? '');
+  const [stateText, setStateText] = useState(() => usualState(near) ?? '');
   const state = findState(stateText);
   const text = query.trim();
   const ready = text.length >= MIN_QUERY;
@@ -31,7 +32,7 @@ export function TrailSearch({ query, onQuery, hikes, onPick }: { query: string; 
   const trails = ready ? knownTrails(text, state, done ? results.trails : []) : [];
   const alreadyAdded = findHike(hikes, { name: text });
   return <View>
-    <Text accessibilityRole="header" style={s.title}>Which hike did you do?</Text>
+    <Text accessibilityRole="header" style={s.title}>{title}</Text>
     <View style={s.search}>
       <Feather name="search" size={19} color={colors.muted} />
       <TextInput accessibilityLabel="Search for your hike" placeholder="e.g. Mount Tammany" placeholderTextColor={colors.muted} value={query} onChangeText={onQuery} maxLength={120} autoFocus autoCapitalize="words" autoCorrect={false} returnKeyType="search" style={s.input} />

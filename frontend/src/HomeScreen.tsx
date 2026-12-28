@@ -4,23 +4,36 @@ import Feather from '@expo/vector-icons/Feather';
 import { colors, FriendsFeed, page, Press, TrailPhoto } from './HikeScreens';
 import { friendReviews, FriendReview } from './hikes';
 
-type Filter = 'All hikes' | 'Easy days' | 'Big climbs' | 'Next up';
+export type FeedFilter = 'All hikes' | 'Easy days' | 'Big climbs' | 'Next up';
+export const fitsFilter = (filter: FeedFilter, { difficulty }: { difficulty: number }) => filter === 'Easy days' ? difficulty <= 2 : filter === 'Big climbs' ? difficulty >= 4 : true;
+
+// The search field and filter chips on top of the feed.
+export function FeedTools({ query, onQuery, filters, filter, onFilter }: { query: string; onQuery: (query: string) => void; filters: FeedFilter[]; filter: FeedFilter; onFilter: (filter: FeedFilter) => void }) {
+  return <>
+    <View style={s.search}><Feather name="search" size={19} color={colors.muted} /><TextInput accessibilityLabel="Search hikes, places, or friends" placeholder="Search hikes, places, or friends" placeholderTextColor={colors.muted} value={query} onChangeText={onQuery} style={s.searchInput} returnKeyType="search" />{query.length > 0 && <Press accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onQuery('')} style={s.clear}><Feather name="x" size={18} color={colors.green} /></Press>}</View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
+      {filters.map(item => <Press key={item} accessibilityRole="button" accessibilityState={{ selected: item === filter }} onPress={() => onFilter(item)} hitSlop={{ top: 6, bottom: 6 }} style={[s.chip, item === filter && s.activeChip]}><Text style={[s.chipText, item === filter && s.activeText]}>{item}</Text></Press>)}
+    </ScrollView>
+  </>;
+}
+
+export function NextUp({ count, onPress }: { count: number; onPress: () => void }) {
+  return <Press accessibilityRole="button" onPress={onPress} style={s.nextUp}><View style={s.nextIcon}><Feather name="bookmark" size={23} color={colors.green} /></View><View style={s.grow}><Text style={s.nextTitle}>A little list of what’s next.</Text><Text style={s.help}>{count ? `${count} ${count === 1 ? 'hike' : 'hikes'} saved for another day` : 'Save a friend’s hike. Make it your next one.'}</Text></View><Feather name="chevron-right" size={20} color={colors.green} /></Press>;
+}
+
 export function HomeScreen({ saved, onSave, onOpen }: { saved: string[]; onSave: (id: string) => void; onOpen: (hike: FriendReview) => void }) {
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('All hikes');
+  const [filter, setFilter] = useState<FeedFilter>('All hikes');
   const reviews = friendReviews.filter(hike =>
     `${hike.name} ${hike.location} ${hike.author}`.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (filter === 'Easy days' ? hike.difficulty <= 2 : filter === 'Big climbs' ? hike.difficulty >= 4 : filter === 'Next up' ? saved.includes(hike.id) : true));
+    fitsFilter(filter, hike) && (filter !== 'Next up' || saved.includes(hike.id)));
   const header = <>
-    <View style={s.search}><Feather name="search" size={19} color={colors.muted} /><TextInput accessibilityLabel="Search hikes, places, or friends" placeholder="Search hikes, places, or friends" placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} style={s.searchInput} returnKeyType="search" />{query.length > 0 && <Press accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={s.clear}><Feather name="x" size={18} color={colors.green} /></Press>}</View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filters}>
-      {(['All hikes', 'Easy days', 'Big climbs', 'Next up'] as const).map(item => <Press key={item} accessibilityRole="button" accessibilityState={{ selected: item === filter }} onPress={() => setFilter(item)} hitSlop={{ top: 6, bottom: 6 }} style={[s.chip, item === filter && s.activeChip]}><Text style={[s.chipText, item === filter && s.activeText]}>{item}</Text></Press>)}
-    </ScrollView>
+    <FeedTools query={query} onQuery={setQuery} filters={['All hikes', 'Easy days', 'Big climbs', 'Next up']} filter={filter} onFilter={setFilter} />
     {!query && filter === 'All hikes' && <>
-      <Press accessibilityRole="button" onPress={() => setFilter('Next up')} style={s.nextUp}><View style={s.nextIcon}><Feather name="bookmark" size={23} color={colors.green} /></View><View style={s.grow}><Text style={s.nextTitle}>A little list of what’s next.</Text><Text style={s.help}>{saved.length ? `${saved.length} ${saved.length === 1 ? 'hike' : 'hikes'} saved for another day` : 'Save a friend’s hike. Make it your next one.'}</Text></View><Feather name="chevron-right" size={20} color={colors.green} /></Press>
+      <NextUp count={saved.length} onPress={() => setFilter('Next up')} />
       <View style={s.heading}><Text accessibilityRole="header" style={s.section}>Find your kind of trail</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.collections}>
-        {[{ title: 'Take the scenic route', subtitle: 'Easy days · Sample collection', photo: friendReviews[2].photo!, filter: 'Easy days' as Filter }, { title: 'Earn the view', subtitle: 'Big climbs · Sample collection', photo: friendReviews[1].photo!, filter: 'Big climbs' as Filter }].map(item => <Press accessibilityRole="button" accessibilityLabel={`Browse ${item.title}`} key={item.title} onPress={() => setFilter(item.filter)} style={s.collection}><TrailPhoto uri={item.photo} /><Text style={s.collectionTitle}>{item.title}</Text><Text style={s.help}>{item.subtitle}</Text></Press>)}
+        {[{ title: 'Take the scenic route', subtitle: 'Easy days · Sample collection', photo: friendReviews[2].photo!, filter: 'Easy days' as FeedFilter }, { title: 'Earn the view', subtitle: 'Big climbs · Sample collection', photo: friendReviews[1].photo!, filter: 'Big climbs' as FeedFilter }].map(item => <Press accessibilityRole="button" accessibilityLabel={`Browse ${item.title}`} key={item.title} onPress={() => setFilter(item.filter)} style={s.collection}><TrailPhoto uri={item.photo} /><Text style={s.collectionTitle}>{item.title}</Text><Text style={s.help}>{item.subtitle}</Text></Press>)}
       </ScrollView>
     </>}
     <View style={s.heading}><Text accessibilityRole="header" style={s.section}>{query ? 'Search results' : filter === 'Next up' ? 'Your next adventures' : filter === 'All hikes' ? 'From your people' : filter}</Text>{filter !== 'All hikes' && <Press accessibilityRole="button" onPress={() => { setFilter('All hikes'); setQuery(''); }} style={s.clear}><Text style={s.reset}>Reset</Text></Press>}</View>
@@ -32,8 +45,8 @@ export function SettingsScreen({ signedIn, onBack }: { signedIn: boolean; onBack
   return <View style={s.grow}><View style={s.settingsBar}><View style={[page, s.settingsHeader]}><Press accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.clear}><Feather name="arrow-left" size={23} color={colors.green} /></Press><Text style={s.section}>Settings</Text></View></View><ScrollView contentContainerStyle={[page, s.settingsBody]}>
     <Text style={s.settingsTitle}>Make yourself at home.</Text><Text style={s.settingsIntro}>Your Viewpoint preferences and app information.</Text>
     <Text style={s.groupTitle}>Appearance</Text><View style={s.settingRow}><Text style={s.rowTitle}>Theme</Text><Text style={s.help}>Light · Evergreen & cream</Text></View>
-    <Text style={s.groupTitle}>Your data</Text><View style={s.settingRow}><Text style={s.rowTitle}>{signedIn ? 'Saved to your account' : 'Saved on this device'}</Text><Text style={s.description}>{signedIn ? 'Your hikes and their photos are kept in Viewpoint’s database, which Supabase hosts, along with your email and profile. Photos are made smaller and lose hidden details such as where they were taken. Only followers you approve can see your hikes, notes and photos. Anyone signed in can see your name, photo and bio. Your Next up list stays on this device.' : Platform.OS === 'web' ? 'Your hikes and Next up list are kept in this browser only. They won’t appear on your other devices, and clearing your browser’s site data removes them. Sign in from your profile to keep your hikes in an account.' : 'Your hikes and Next up list are kept on this phone only. Deleting the app removes them. Sign in from your profile to keep your hikes in an account.'} When you search for a hike, the words you type go to Geoapify, a map search service.</Text></View>
-    <View style={s.settingRow}><Text style={s.rowTitle}>Following friends</Text><Text style={s.description}>{signedIn ? 'Find people under Friends in your profile. You see their hikes once they accept, and they see yours once you do.' : 'Sign in from your profile to find and follow friends.'} The feed still shows fictional reviews and illustrative photos.</Text></View>
+    <Text style={s.groupTitle}>Your data</Text><View style={s.settingRow}><Text style={s.rowTitle}>{signedIn ? 'Saved to your account' : 'Saved on this device'}</Text><Text style={s.description}>{signedIn ? 'Your hikes and their photos are kept in Viewpoint’s database, which Supabase hosts, along with your email and profile. Photos are made smaller and lose hidden details such as where they were taken. Only followers you approve can see your hikes, notes and photos. Anyone signed in can see your name, photo and bio. Your Next up list is in your account too, and only you can see it.' : Platform.OS === 'web' ? 'Your hikes and Next up list are kept in this browser only. They won’t appear on your other devices, and clearing your browser’s site data removes them. Sign in from your profile to keep your hikes in an account.' : 'Your hikes and Next up list are kept on this phone only. Deleting the app removes them. Sign in from your profile to keep your hikes in an account.'} When you search for a hike, the words you type go to Geoapify, a map search service.</Text></View>
+    <View style={s.settingRow}><Text style={s.rowTitle}>Following friends</Text><Text style={s.description}>{signedIn ? 'Find people under Friends in your profile. Their hikes show in your feed once they accept, and they see yours once you do.' : 'Sign in from your profile to find and follow friends.'}{signedIn ? '' : ' Until then, the feed shows fictional reviews and illustrative photos.'}</Text></View>
     <Text style={s.groupTitle}>About</Text><View style={s.settingRow}><Text style={s.rowTitle}>Viewpoint</Text><Text style={s.description}>A place for the trails you love, and the ones still ahead.</Text><Text style={s.help}>Version 1.0 · Frontend preview</Text></View>
   </ScrollView></View>;
 }

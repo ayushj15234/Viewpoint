@@ -365,6 +365,12 @@ async page => {
   await ben.button('Follow').click();
   await ben.shown('Request sent');
   check(await ben.button(/^Rank /).count() === 0, 'A pending follower sees no hikes');
+  await ben.openTab('Feed');
+  await ben.shown('Waiting for an answer');
+  check(await ben.button(/^View /).count() === 0, 'A pending follower’s feed is empty');
+  await friends(ben);
+  await ben.field('Find people by name').fill('ana m');
+  await ben.button('Open Ana M’s profile').first().click();
   await ben.button('Cancel request').click();
   await ben.button('Follow').click();
   await ben.shown('Request sent');
@@ -393,7 +399,65 @@ async page => {
   await ana.openTab('Profile');
   await ana.tab.getByRole('tab', { name: 'Profile', exact: true }).waitFor();
 
-  await ben.button('Back').click();
+  // The feed: Ana's hikes, newest first, with every visit, and nobody Ben doesn't follow.
+  await ben.openTab('Feed');
+  await ben.button('View Heather Lake, reviewed by Ana M').first().waitFor();
+  const feed = () => ben.button(/^View /).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')));
+  const posts = await feed();
+  check(posts[0] === 'View Heather Lake, reviewed by Ana M' && posts[1] === posts[0], `The newest hikes come first: ${posts}`);
+  check(posts.every(label => label.endsWith('reviewed by Ana M')), `Only followed people are in the feed: ${posts}`);
+  check(posts.length === 8, `Every visit is in the feed once: ${posts.length}`);
+  check(await ben.tab.getByText(/Sample|fictional/).filter({ visible: true }).count() === 0, 'No samples once signed in');
+  await ben.tab.getByText(/^Logged today · Hiked /).first().waitFor();
+  await ben.field('Search hikes, places, or friends').fill('serene');
+  check((await feed()).join() === 'View Lake Serene, reviewed by Ana M', 'The feed can be searched');
+  await ben.button('Open photo 1 of 5').click();
+  await ben.tab.waitForFunction(() => { const photo = document.querySelector('[role=dialog] img'); return photo && photo.naturalWidth > 0; });
+  await ben.button('Close photo').click();
+  await ben.button('Clear search').click();
+  await ben.button('Big climbs').click();
+  check((await feed()).map(label => label.slice(5).split(',')[0]).join() === 'Heather Lake,Lake Serene,Mount Si', `Big climbs keeps hard hikes: ${await feed()}`);
+  await ben.button('All hikes').click();
+  await ben.button('View Heather Lake, reviewed by Ana M').first().click();
+  await ben.shown('Ana’s newest visit');
+  check(await ben.button(/^Edit|^Log another visit/).count() === 0, 'A hike from the feed can’t be edited');
+  await ben.button('See all 2 ratings of Heather Lake').click();
+  await ben.shown('Ana’s ratings of Heather Lake');
+  await ben.button('Close ratings').click();
+  await ben.button('Back to Feed').click();
+
+  // Want to hike: saved from the feed or searched for, kept in the account, and gone once logged.
+  await ben.button('Save Lake Serene to Next up').click();
+  await ben.button('Remove Lake Serene from Next up').waitFor();
+  await ben.tab.route(`${database}/rest/v1/wanted_trails*`, route => route.abort());
+  await ben.button('Save Heather Lake to Next up').first().click();
+  await ben.shown('Next up couldn’t be changed. Check your connection and try again.');
+  await ben.button('Save Heather Lake to Next up').first().waitFor();
+  await ben.tab.unroute(`${database}/rest/v1/wanted_trails*`);
+  await ben.button(/A little list of what’s next. 1 hike saved/).click();
+  await ben.button('Add a hike').click();
+  await ben.field('Search for your hike').fill('Wallace Falls');
+  await ben.button('Add Wallace Falls myself').click();
+  await ben.button('Log Wallace Falls').waitFor();
+  await ben.button('Remove Lake Serene from Want to hike').click();
+  await ben.button('Remove Lake Serene from Want to hike').waitFor({ state: 'hidden' });
+  await ben.tab.waitForTimeout(500);
+  await ben.tab.reload();
+  await ben.openTab('Your lists');
+  await ben.button('Want to hike').click();
+  await ben.button('Log Wallace Falls').waitFor();
+  check(await ben.button(/^Remove .* from Want to hike$/).count() === 1, 'The list is the same after a refresh');
+  await ben.button('Log Wallace Falls').click();
+  await ben.tab.getByRole('radio', { name: 'Not for me', exact: true }).click();
+  await ben.tab.getByRole('radio', { name: 'Difficulty: Easy', exact: true }).click();
+  await ben.button(/^(Save|Next)$/).click();
+  while (await ben.tab.getByText('Which do you prefer?', { exact: true }).isVisible()) await ben.button('I prefer Wallace Falls').click();
+  await ben.tab.getByRole('dialog').waitFor({ state: 'hidden' });
+  await ben.button('Want to hike').click();
+  await ben.tab.getByText(/^Nothing here yet/).waitFor();
+
+  await friends(ben);
+  await ben.field('Find people by name').fill('ana m');
   await ben.button('Open Ana M’s profile').first().click();
   await ben.shown('Ana’s rankings · 7');
   const order = await ben.button(/^Rank \d/).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label').replace(/^Rank \d+: /, '')).join());
@@ -428,12 +492,15 @@ async page => {
   await ben.button('Open Ana M’s profile').first().click();
   await ben.shown('Ana’s hikes are private');
   check(await ben.button(/^Rank /).count() === 0, 'A removed follower sees no hikes');
+  await ben.openTab('Feed');
+  await ben.shown('Your feed starts with a friend');
+  check(await ben.button(/^View /).count() === 0, 'A removed follower’s feed is empty');
   check(await ana.ranks() === order, 'Nothing a follower did changed the ranking');
 
   // A second tab follows along when this one signs out.
   const second = await prepare(await page.context().newPage());
   await second.tab.goto(site);
-  check(await second.ranks() === 'Ebey Landing', 'A second tab is signed in too');
+  check(await second.ranks() === 'Wallace Falls,Ebey Landing', 'A second tab is signed in too');
   await laptop.signOut();
   await second.openTab('Profile');
   await second.button(/Sign in or create an account/).waitFor();
@@ -495,5 +562,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, following, both Google buttons' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, following, the friends feed, the want to hike list, both Google buttons' };
 }
