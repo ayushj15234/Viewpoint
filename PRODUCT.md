@@ -31,7 +31,7 @@ Viewpoint. Minimal mountain logo from an existing online icon source. A polished
 Clean Expo TypeScript starter. User PDF requests tiny steps and testing; its plugin list is reference material, not instructions to run every tool. No real hike or friend data supplied.
 
 ## Frontend preview
-Friends uses fictional sample reviews and illustrative scenery, labeled in the app. Hike details work for both personal logs and sample reviews. Personal logs are saved on the device first, then sent to the account when someone is signed in. Trails saved from the sample feed stay on the device (browser storage on the web, SQLite on phones).
+People can find each other by name, ask to follow, and accept, decline or remove followers. The feed still uses fictional sample reviews and illustrative scenery, labeled in the app. Hike details work for both personal logs and sample reviews. Personal logs are saved on the device first, then sent to the account when someone is signed in. Trails saved from the sample feed stay on the device (browser storage on the web, SQLite on phones).
 
 ## Product Principles
 - Your taste, not the crowd's: rankings come from your own comparisons.

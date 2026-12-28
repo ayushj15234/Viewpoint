@@ -18,8 +18,8 @@ async page => {
     const field = name => tab.getByRole('textbox', { name, exact: true });
     // Phones hide the tabs behind the account page and an open hike, so go back first.
     const openTab = async name => {
-      while (!(await tab.getByRole('tab', { name, exact: true }).isVisible())) await tab.getByRole('button', { name: /^Back/ }).click();
-      await tab.getByRole('tab', { name, exact: true }).click();
+      while (!(await tab.getByRole('tab', { name, exact: typeof name === 'string' }).isVisible())) await tab.getByRole('button', { name: /^Back/ }).click();
+      await tab.getByRole('tab', { name, exact: typeof name === 'string' }).click();
     };
     const shown = text => tab.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor();
     const ranks = async () => {
@@ -336,6 +336,100 @@ async page => {
   await tablet.tab.getByRole('dialog').getByText('Loved it', { exact: true }).waitFor();
   await tablet.tab.getByRole('dialog').getByText('Not for me · Newest', { exact: true }).waitFor();
 
+  // Following: Ben finds Ana, sees nothing until she accepts, and then only reads.
+  const ana = phone, ben = tablet;
+  await ana.log('Heather Lake');
+  await ana.button('Log a hike').click();
+  await ana.field('Search for your hike').fill('Heather Lake');
+  await ana.button('Log another visit to Heather Lake').click();
+  await ana.tab.getByRole('radio', { name: 'It was okay', exact: true }).click();
+  await ana.tab.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
+  await ana.button('Save').click();
+  await ana.openTab('Profile');
+  await ana.shown('Saved to your account');
+  const friends = async person => { await person.openTab(/^Profile/); await person.button(/Friends/).click(); };
+  await ben.button('Close ratings').click();
+  await friends(ben);
+  await ben.field('Find people by name').fill('nobody % here');
+  await ben.shown('Nobody called “nobody % here” yet. Check the spelling, or ask your friend which name they use here.');
+  await ben.field('Find people by name').fill('%%');
+  await ben.shown('Nobody called “%%” yet. Check the spelling, or ask your friend which name they use here.');
+  await ben.field('Find people by name').fill('ben');
+  await ben.tab.getByText('Searching…', { exact: true }).waitFor({ state: 'hidden' });
+  // Other test runs may have left people called Ana M, so open the one with this run's hikes.
+  await ben.field('Find people by name').fill('ana m');
+  const row = ben.button('Open Ana M’s profile').first();
+  await row.click();
+  await ben.shown('Ana’s hikes are private');
+  check(await ben.button(/^Rank /).count() === 0, 'A stranger sees no hikes');
+  await ben.button('Follow').click();
+  await ben.shown('Request sent');
+  check(await ben.button(/^Rank /).count() === 0, 'A pending follower sees no hikes');
+  await ben.button('Cancel request').click();
+  await ben.button('Follow').click();
+  await ben.shown('Request sent');
+  await ben.button('Back').click();
+  check(await ben.field('Find people by name').inputValue() === 'ana m', 'The search is still there after going back');
+  await ben.shown('Requested');
+
+  await ana.tab.reload();
+  await ana.tab.getByRole('tab', { name: 'Profile, 1 follow request', exact: true }).click();
+  await ana.button(/Friends 1 follow request/).click();
+  await ana.button('Decline Ben').click();
+  await ana.tab.getByRole('heading', { name: /^Follow requests/ }).waitFor({ state: 'hidden' });
+  await ben.button('Open Ana M’s profile').first().click();
+  await ben.button('Follow').click();
+  await ben.shown('Request sent');
+  await ana.openTab('Feed');
+  await ana.openTab(/^Profile/);
+  await ana.button(/Friends 1 follow request/).click();
+  // A failed answer is explained and can be tried again.
+  await ana.tab.route(`${database}/rest/v1/follows*`, route => route.abort());
+  await ana.button('Accept Ben').click();
+  await ana.shown('That didn’t work. Check your connection and try again.');
+  await ana.tab.unroute(`${database}/rest/v1/follows*`);
+  await ana.button('Accept Ben').click();
+  await ana.shown('Followers · 1');
+  await ana.openTab('Profile');
+  await ana.tab.getByRole('tab', { name: 'Profile', exact: true }).waitFor();
+
+  await ben.button('Back').click();
+  await ben.button('Open Ana M’s profile').first().click();
+  await ben.shown('Ana’s rankings · 7');
+  const order = await ben.button(/^Rank \d/).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label').replace(/^Rank \d+: /, '')).join());
+  check(order === await ana.ranks(), `A follower sees the same order: ${order}`);
+  await ben.button('See all 2 ratings of Heather Lake').click();
+  await ben.shown('Ana’s ratings of Heather Lake');
+  await ben.shown('It was okay · Newest');
+  await ben.button('Close ratings').click();
+  await ben.button(/^Rank \d: Lake Serene/).click();
+  await ben.shown('Ana’s review');
+  await ben.button('Open photo 1 of 5').click();
+  await ben.tab.waitForFunction(() => { const photo = document.querySelector('[role=dialog] img'); return photo && photo.naturalWidth > 0; });
+  await ben.button('Close photo').click();
+  check(await ben.button(/^Edit|^Log another visit/).count() === 0, 'Someone else’s hike can’t be edited');
+  await ben.button('Log this hike').click();
+  await ben.tab.getByRole('dialog').getByText('Lake Serene').first().waitFor();
+  await ben.button('Cancel').click();
+  await ben.button('Back to Ana’s hikes').click();
+  // Following is one-way.
+  await friends(ana);
+  await ana.button('Open Ben’s profile').click();
+  await ana.shown('Follows you');
+  await ana.shown('Ben’s hikes are private');
+  await ana.button('Follow back').waitFor();
+  await ana.button('Back').click();
+  await ana.button('Remove Ben').click();
+  await ana.button('Keep Ben').click();
+  await ana.button('Remove Ben').click();
+  await ana.button('Remove Ben').click();
+  await ana.tab.getByText('Followers · 1', { exact: true }).waitFor({ state: 'hidden' });
+  await ben.button('Back').click();
+  await ben.button('Open Ana M’s profile').first().click();
+  await ben.shown('Ana’s hikes are private');
+  check(await ben.button(/^Rank /).count() === 0, 'A removed follower sees no hikes');
+  check(await ana.ranks() === order, 'Nothing a follower did changed the ranking');
+
   // A second tab follows along when this one signs out.
   const second = await prepare(await page.context().newPage());
   await second.tab.goto(site);
@@ -401,5 +495,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, both Google buttons' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, following, both Google buttons' };
 }

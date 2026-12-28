@@ -8,6 +8,8 @@ import { returnedFromSignIn, useAccount } from './src/account';
 import { AccountScreen } from './src/AccountScreen';
 import { NewHike, rankedTrails, sameTrail, visitScore, visitsTo } from './src/journal';
 import { useJournal } from './src/useJournal';
+import { useFollows } from './src/useFollows';
+import { PeopleScreen } from './src/PeopleScreen';
 import { LogHikeSheet } from './src/LogHikeSheet';
 import { Trail } from './src/hikeSearch';
 import { ProfilePhoto } from './src/ProfilePhoto';
@@ -21,6 +23,7 @@ import { BottomNav, Header, SideNav, Tab, useWide } from './src/Navigation';
 export default function App() {
   const { user, profile, problem: accountProblem, loadProfile, saveDetails, savePhoto } = useAccount();
   const { hikes, saved, problem, unsent, unreachable, retry, addHike, updateHike, toggleSaved } = useJournal(user?.id);
+  const people = useFollows(user?.id);
   // Every screen ranks trails. `hikes` also holds the earlier visits to them.
   const trails = useMemo(() => rankedTrails(hikes), [hikes]);
   const visitsOf = (hike: Hike) => visitsTo(hikes, hike);
@@ -30,6 +33,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Friends');
   const [settings, setSettings] = useState(false);
   const [account, setAccount] = useState(returnedFromSignIn);
+  const [friends, setFriends] = useState(false);
+  const showFriends = friends && Boolean(user); // Signing out in another tab closes it.
   const [selected, setSelectedHike] = useState<Hike | FriendReview | null>(null);
   // Read from the list, so an open hike shows its latest edits.
   const logged = hikes.find(hike => hike.id === selected?.id);
@@ -48,16 +53,19 @@ export default function App() {
     setLog(current => ({ ...current, open: false }));
     if (log.editing) { updateHike({ ...log.editing, ...hike }, rank); return; }
     addHike(hike, rank ?? trails.length);
-    setAccount(false); setSelectedHike(null); setTab('My hikes');
+    setAccount(false); setFriends(false); setSelectedHike(null); setTab('My hikes');
   }
   // The left menu stays visible over a hike or Settings, so picking a tab has to close them.
   function openTab(next: Tab) {
-    setAccount(false); setSettings(false); setSelectedHike(null); setTab(next);
+    setAccount(false); setSettings(false); setFriends(false); setSelectedHike(null); setTab(next);
+    if (next === 'Profile') people.refresh();
   }
   function openSettings() {
     // Save sits above the menu button, so ignore the second click of a double-click on Save.
-    if (Date.now() - savedAt.current > 500) { setAccount(false); setSettings(true); }
+    if (Date.now() - savedAt.current > 500) { setAccount(false); setFriends(false); setSettings(true); }
   }
+  const followingCount = people.follows?.following.filter(follow => follow.status === 'accepted').length ?? 0;
+  const friendsText = people.requests ? `${people.requests} follow ${people.requests === 1 ? 'request' : 'requests'} to answer` : followingCount ? `Following ${followingCount}` : 'Find people and see their hikes';
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.safe}>
@@ -65,16 +73,16 @@ export default function App() {
         {problem && <Text accessibilityRole="alert" style={s.problem}>{problem === 'unsaved' ? 'Your changes can’t be saved right now and will be lost when you leave. Check that site data is allowed and there is free space.' : 'Some saved hikes couldn’t be read, so they aren’t shown. The original data is still on this device.'}</Text>}
         {unreachable && unsent > 0 && <View style={s.waiting}><Text accessibilityRole="alert" style={[s.flex, s.waitingText]}>{unsent === 1 ? '1 hike hasn’t' : `${unsent} hikes haven’t`} reached your account yet. It’s safe on this device.</Text><Press accessibilityRole="button" onPress={retry} style={s.retry}><Text style={s.retryText}>Try again</Text></Press></View>}
         <View style={s.row}>
-          {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} onSettings={openSettings} inSettings={settings && !account} />}
+          {wide && <SideNav tab={tab} onTab={openTab} onLog={() => openLog()} requests={people.requests} onSettings={openSettings} inSettings={settings && !account} />}
           <View style={s.flex}>
-            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} earlier={logged ? visitsOf(selectedHike).slice(1) : []} scoreOf={scoreOf} onRating={setRatingsOf} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={trails.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, trails)} rankedCount={trails.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
+            {account ? <AccountScreen user={user} problem={accountProblem} onDevice={hikes.length} status={status} unsent={unsent} profile={profile} loadProfile={loadProfile} saveDetails={saveDetails} savePhoto={savePhoto} onBack={() => setAccount(false)} /> : showFriends ? <PeopleScreen key={user!.id} me={user!.id} people={people} onBack={() => setFriends(false)} onLog={(name, location) => openLog({ name, location })} /> : settings ? <SettingsScreen signedIn={Boolean(user)} onBack={() => setSettings(false)} /> : selectedHike ? <HikeDetails key={selectedHike.id} hike={selectedHike} earlier={logged ? visitsOf(selectedHike).slice(1) : []} scoreOf={scoreOf} onRating={setRatingsOf} avatar={<ProfilePhoto uri={profile?.photo} size={48} />} author={profile?.name} rank={trails.findIndex(hike => hike.id === selectedHike.id) + 1} onBack={() => setSelectedHike(null)} onLog={(name, location) => openLog({ name, location })} onEdit={hike => openLog(hike, hike)} personalScore={personalScore(selectedHike.id, trails)} rankedCount={trails.length} backLabel={tab === 'Rankings' ? 'Your rankings' : tab === 'Friends' ? 'Feed' : 'Your lists'} /> : null}
             {/* Hidden instead of removed, so the scroll position and filters are still there after going back. */}
-            <View style={[s.flex, (account || settings || selectedHike) && s.hidden]}>
+            <View style={[s.flex, (account || settings || showFriends || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
               <View style={[s.flex, wide && s.wideScreen]}>
-                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} onAccount={() => setAccount(true)} hikes={trails} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+                {tab === 'Friends' ? <HomeScreen saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen profile={profile} signedIn={Boolean(user)} status={status} friends={friendsText} onFriends={() => setFriends(true)} onAccount={() => setAccount(true)} hikes={trails} savedCount={saved.length} onLists={() => setTab('My hikes')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
               </View>
-              {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} />}
+              {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} requests={people.requests} />}
             </View>
           </View>
         </View>

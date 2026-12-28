@@ -24,11 +24,11 @@ export function RatingButton({ hike, visits, onPress, children }: { hike: Hike; 
   return visits > 1 ? <Press accessibilityRole="button" accessibilityLabel={`See all ${visits} ratings of ${hike.name}`} onPress={() => onPress(hike)} style={s.ratingButton}>{children}<Text style={s.ratingLink}>History</Text></Press> : <>{children}</>;
 }
 
-export function RatingHistory({ visits, scoreOf, onClose }: { visits: Hike[]; scoreOf: (visit: Hike) => number | undefined; onClose: () => void }) {
+export function RatingHistory({ owner, visits, scoreOf, onClose }: { owner?: string; visits: Hike[]; scoreOf: (visit: Hike) => number | undefined; onClose: () => void }) {
   return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
     <View style={s.historyBackdrop}><View style={s.history}>
-      <View style={s.visitTop}><Text accessibilityRole="header" style={[s.sectionTitle, s.visitDate]}>Your ratings of {visits[0].name}</Text><Press accessibilityRole="button" accessibilityLabel="Close ratings" onPress={onClose} style={s.viewerButton}><Feather name="x" size={24} color={colors.green} /></Press></View>
-      <Text style={s.sectionHelp}>Your newest visit sets its place in your ranking. Older scores show where each visit would place today.</Text>
+      <View style={s.visitTop}><Text accessibilityRole="header" style={[s.sectionTitle, s.visitDate]}>{owner ? `${owner}’s` : 'Your'} ratings of {visits[0].name}</Text><Press accessibilityRole="button" accessibilityLabel="Close ratings" onPress={onClose} style={s.viewerButton}><Feather name="x" size={24} color={colors.green} /></Press></View>
+      <Text style={s.sectionHelp}>{owner ? 'The newest visit sets its place in their ranking.' : 'Your newest visit sets its place in your ranking.'} Older scores show where each visit would place today.</Text>
       <ScrollView>{visits.map((visit, index) => { const score = scoreOf(visit); return <View key={visit.id} style={[s.visit, s.historyRow]}>
         <View style={s.personCopy}><Text style={s.visitDate}>{visit.hikedOn ? formatDate(visit.hikedOn) : 'Date not added'}</Text><Text style={s.reviewDetail}><Text style={[s.sentiment, { color: ratingColors[visit.sentiment ?? 'It was okay'].dark }]}>{visit.sentiment}</Text>{index === 0 && ' · Newest'}</Text></View>
         {score === undefined ? <Feather name="lock" size={18} color={colors.muted} /> : <ScorePill score={score} sentiment={visit.sentiment} />}
@@ -123,8 +123,10 @@ export function FriendsFeed({ onOpen, header, reviews = friendReviews, saved = [
   </ScrollView>;
 }
 
-export function HikeDetails({ hike, earlier = [], scoreOf, onRating, avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; earlier?: Hike[]; scoreOf: (visit: Hike) => number | undefined; onRating: (hike: Hike) => void; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
+// `owner` is the first name of someone else whose hike this is. Only your own hikes can be edited.
+export function HikeDetails({ hike, owner, earlier = [], scoreOf, onRating, avatar, author = 'You', rank, onBack, onLog, onEdit, personalScore, rankedCount = 0, backLabel = 'Your lists' }: { hike: Hike | FriendReview; owner?: string; earlier?: Hike[]; scoreOf: (visit: Hike) => number | undefined; onRating: (hike: Hike) => void; avatar: React.ReactNode; author?: string; rank: number; onBack: () => void; onLog: (name: string, location?: string) => void; onEdit?: (hike: Hike) => void; personalScore?: number; rankedCount?: number; backLabel?: string }) {
   const sample = 'author' in hike;
+  const whose = owner ? `${owner}’s` : 'Your';
   return <View style={s.detail}>
     <View style={s.navigationBar}><View style={[page, s.navigation]}>
       <Press onPress={onBack} accessibilityRole="button" accessibilityLabel={`Back to ${backLabel}`} style={s.back}><Feather name="arrow-left" size={22} color={colors.green} /><Text style={s.backText}>{backLabel}</Text></Press>
@@ -137,8 +139,8 @@ export function HikeDetails({ hike, earlier = [], scoreOf, onRating, avatar, aut
       {sample && <Text style={s.sampleLabel}>Sample hike & review</Text>}
       {sample && hike.photo && <View style={s.detailPhoto}><TrailPhoto uri={hike.photo} large /><Text style={s.caption}>Illustrative scenery · Unsplash</Text></View>}
       <View style={s.reviewSection}>
-        <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : earlier.length ? 'Your newest visit' : 'Your review'}</Text>
-        <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : 'Your score comes from comparisons within your list.'}</Text>
+        <Text accessibilityRole="header" style={s.sectionTitle}>{sample ? `${hike.author.split(' ')[0]}’s review` : `${whose} ${earlier.length ? 'newest visit' : 'review'}`}</Text>
+        <Text style={s.sectionHelp}>{sample ? 'Sample review · Scores come from comparisons, out of 10.' : personalScore === undefined ? `Score locked - ${rankedCount}/7 hikes ranked` : owner ? `The score comes from comparisons within ${owner}’s list.` : 'Your score comes from comparisons within your list.'}</Text>
         <View style={s.review}>{sample
           ? <ReviewCard hike={hike} score={hike.score} when={hike.when} avatar={<View style={s.avatar}><Text style={s.initials}>{hike.initials}</Text></View>} author={hike.author} ranked={hike.name} />
           : <ReviewCard hike={hike} score={personalScore} avatar={avatar} author={author} ranked={`${hike.name} #${rank} of ${rankedCount}`}>
@@ -146,7 +148,7 @@ export function HikeDetails({ hike, earlier = [], scoreOf, onRating, avatar, aut
             {hike.photos?.length ? <HikePhotos photos={hike.photos} /> : <Text style={[s.notes, s.none]}>No photos added to this hike yet.</Text>}
           </ReviewCard>}</View>
       </View>
-      {!sample && <>
+      {!sample && onEdit && <>
         <Press onPress={() => onEdit(hike)} accessibilityRole="button" accessibilityLabel="Edit this hike" style={s.editButton}><Feather name="edit-2" size={18} color={colors.green} /><Text style={s.editText}>Edit this hike</Text></Press>
         <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log another visit" style={[s.logButton, s.visitButton]}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log another visit</Text></Press>
       </>}
@@ -157,14 +159,14 @@ export function HikeDetails({ hike, earlier = [], scoreOf, onRating, avatar, aut
           const score = scoreOf(visit);
           const date = visit.hikedOn ? formatDate(visit.hikedOn) : 'Date not added';
           return <View key={visit.id} style={s.visit}>
-            <View style={s.visitTop}><Text style={s.visitDate}>{date}</Text>{score !== undefined && <ScorePill score={score} sentiment={visit.sentiment} />}<Press accessibilityRole="button" accessibilityLabel={`Edit visit, ${date}`} onPress={() => onEdit(visit)} style={s.visitEdit}><Text style={s.editText}>Edit</Text></Press></View>
+            <View style={s.visitTop}><Text style={s.visitDate}>{date}</Text>{score !== undefined && <ScorePill score={score} sentiment={visit.sentiment} />}{onEdit && <Press accessibilityRole="button" accessibilityLabel={`Edit visit, ${date}`} onPress={() => onEdit(visit)} style={s.visitEdit}><Text style={s.editText}>Edit</Text></Press>}</View>
             <Text style={s.reviewDetail}><Text style={[s.sentiment, { color: ratingColors[visit.sentiment ?? 'It was okay'].dark }]}>{visit.sentiment}</Text>{[difficultyLabels[visit.difficulty - 1], visit.durationMinutes !== undefined && formatDuration(visit.durationMinutes), visit.lengthMiles !== undefined && `${visit.lengthMiles} mi`].filter(Boolean).map(text => ` · ${text}`)}</Text>
             {!!visit.notes && <Text style={s.notes}>{visit.notes}</Text>}
             {!!visit.photos?.length && <HikePhotos photos={visit.photos} />}
           </View>;
         })}
       </View>}
-      {sample && <>
+      {(sample || owner) && <>
         <Press onPress={() => onLog(hike.name, hike.location)} accessibilityRole="button" accessibilityLabel="Log this hike" style={s.logButton}><Feather name="plus" size={20} color={colors.white} /><Text style={s.logText}>Log this hike</Text></Press>
         <Text style={s.logHelp}>Been here? Add your own ratings and notes.</Text>
       </>}

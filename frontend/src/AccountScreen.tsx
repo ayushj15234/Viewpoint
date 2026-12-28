@@ -49,7 +49,7 @@ function SignedOut({ problem, onDevice }: { problem?: string; onDevice: number }
 
   return <>
     <Text accessibilityRole="header" style={s.title}>{creating ? 'Create your account' : 'Sign in'}</Text>
-    <Text style={s.help}>Your hikes are saved to your account, so they’re on every device you sign in to. Only followers you approve will be able to see them, once following is added. Anyone signed in can see your name, photo and bio.</Text>
+    <Text style={s.help}>Your hikes are saved to your account, so they’re on every device you sign in to. Only followers you approve can see them. Anyone signed in can see your name, photo and bio.</Text>
     {onDevice > 0 && <Text style={s.help}>{onDevice === 1 ? 'The hike' : `The ${onDevice} hikes`} on this device will move into the account you use here, for good.</Text>}
     <Message error={problem} />
     {/* On phones, coming back from Google needs a set-up that isn't there yet. */}

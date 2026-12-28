@@ -67,6 +67,15 @@ begin
   perform pg_temp.check_as('owner', '1', 'update public.follows set status = ''accepted'' where follower_id = ' || follower);
   perform pg_temp.check_as('owner', 'denied', 'update public.follows set follower_id = ' || stranger);
 
+  -- Asking again never skips the approval, and an accepted follower can't let others in or see who else follows.
+  perform pg_temp.check_as('pending', '1', 'delete from public.follows');
+  perform pg_temp.check_as('pending', '1', 'insert into public.follows (followed_id) values (' || owner || ')');
+  perform pg_temp.check_as('pending', '1', 'select * from public.follows where status = ''pending''');
+  perform pg_temp.check_as('follower', '0', 'update public.follows set status = ''accepted'' where follower_id <> auth.uid()');
+  perform pg_temp.check_as('follower', '1', 'select * from public.follows');
+  perform pg_temp.check_as('stranger', '0', 'delete from public.follows');
+  perform pg_temp.check_as('visitor', 'denied', 'insert into public.follows (follower_id, followed_id) values (' || stranger || ', ' || owner || ')');
+
   -- Only the accepted follower sees the hike. Following is one-way.
   perform pg_temp.check_as('follower', '1', 'select * from public.hikes');
   perform pg_temp.check_as('pending', '0', 'select * from public.hikes');

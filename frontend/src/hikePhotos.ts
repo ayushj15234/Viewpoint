@@ -25,13 +25,13 @@ export function removePhotos(paths: string[]) {
 }
 
 // Links for photos, by their place in storage. `null` means the photo can't be opened right now.
-export function usePhotoLinks(paths: string[]) {
+export function usePhotoLinks(paths: string[], bucket = 'hike-photos') {
   const [found, setFound] = useState<Record<string, string | null>>({});
   const key = paths.join();
   useEffect(() => {
     let current = true;
     const missing = paths.filter(path => !linkFor(path));
-    if (missing.length) files().createSignedUrls(missing, LINK_SECONDS).then(({ data }) => {
+    if (missing.length) supabase.storage.from(bucket).createSignedUrls(missing, LINK_SECONDS).then(({ data }) => {
       data?.forEach(({ path, signedUrl }) => { if (path && signedUrl) links.set(path, { uri: signedUrl, until: Date.now() + (LINK_SECONDS - 60) * 1000 }); });
       if (current) setFound(Object.fromEntries(paths.map(path => [path, linkFor(path) ?? null])));
     });

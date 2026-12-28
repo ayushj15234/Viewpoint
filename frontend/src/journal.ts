@@ -100,7 +100,7 @@ export const newId = (now = Date.now()) => now.toString(16).padStart(12, '0').re
 export const withUuids = (hikes: Hike[]) => hikes.every(hike => isUuid(hike.id)) ? hikes : hikes.map(hike => isUuid(hike.id) ? hike : { ...hike, id: newId() });
 
 const tiers = ['Loved it', 'It was okay', 'Not for me'];
-const inOrder = (hikes: Hike[]) => [...hikes].sort((a, b) => tiers.indexOf(a.sentiment!) - tiers.indexOf(b.sentiment!)
+export const inOrder = (hikes: Hike[]) => [...hikes].sort((a, b) => tiers.indexOf(a.sentiment!) - tiers.indexOf(b.sentiment!)
   // A hike without a number yet goes last in its group and keeps its place among the others without one.
   || (a.rankOrder === b.rankOrder ? 0 : (a.rankOrder ?? Infinity) - (b.rankOrder ?? Infinity)));
 
