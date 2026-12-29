@@ -8,7 +8,7 @@ import { WantedList } from './WantedList';
 import { CALIBRATION_COUNT, filterHikes, ListFilters, personalScore } from './ranking';
 
 const empty: ListFilters = { location: '', difficulty: 0, duration: 0, length: 0 };
-export function YourLists({ start = 'Ranked', saves, onLog, hikes, visitsOf, onRating, saved, onOpen }: { start?: string; saves?: ReturnType<typeof useWanted>; onLog: (trail: Trail) => void; hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onRating: (hike: Hike) => void; saved: Hike[]; onOpen: (hike: Hike) => void }) {
+export function YourLists({ demo, start = 'Ranked', saves, onLog, hikes, visitsOf, onRating, saved, onOpen }: { demo: boolean; start?: string; saves?: ReturnType<typeof useWanted>; onLog: (trail: Trail) => void; hikes: Hike[]; visitsOf: (hike: Hike) => Hike[]; onRating: (hike: Hike) => void; saved: Hike[]; onOpen: (hike: Hike) => void }) {
   const [source, setSource] = useState(start);
   const [filters, setFilters] = useState(empty);
   const matches = filterHikes(source === 'Ranked' ? hikes : saved, filters);
@@ -28,7 +28,7 @@ export function YourLists({ start = 'Ranked', saves, onLog, hikes, visitsOf, onR
     <Text style={s.help}>{matches.length} {matches.length === 1 ? 'hike' : 'hikes'} · Filters apply automatically. Missing details are excluded when that filter is active.</Text>
     {matches.map(hike => { const score = personalScore(hike.id, hikes); const visits = source === 'Ranked' ? visitsOf(hike) : []; const visited = hikedText(visits); return <View key={hike.id} style={s.row}><Press accessibilityRole="button" onPress={() => onOpen(hike)} style={{ flex: 1 }}><View style={{ flex: 1 }}><Text style={s.name}>{hike.name}</Text><Text style={s.help}>{hike.location || 'Location not added'} · {difficultyLabels[hike.difficulty - 1]}</Text><Text style={s.help}>{hike.durationMinutes !== undefined ? formatDuration(hike.durationMinutes) : 'Duration not added'} · {hike.lengthMiles !== undefined ? `${hike.lengthMiles} mi` : 'Length not added'}</Text>{!!visited && <Text style={s.help}>{visited}</Text>}</View></Press><RatingButton hike={hike} visits={visits.length} onPress={onRating}>{source === 'Ranked' && score !== undefined ? <ScorePill score={score} sentiment={hike.sentiment} /> : <Text style={s.score}>{source === 'Ranked' ? 'Locked' : 'Saved'}</Text>}</RatingButton></View>; })}
     {!matches.length && <Text style={s.empty}>No hikes match yet. Add a hike, save one from the feed, or loosen your filters.</Text>}
-    <Text style={s.help}>Your lists and rankings are saved automatically.</Text>
+    {!demo && <Text style={s.help}>Your lists and rankings are saved automatically.</Text>}
     </>}
   </ScrollView>;
 }

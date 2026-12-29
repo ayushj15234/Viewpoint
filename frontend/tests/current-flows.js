@@ -305,6 +305,53 @@ async page => {
   await cancel.click();
   await dialog.waitFor({ state: 'hidden' });
   await feedTabAt('bottom');
+
+  // The demo: sample hikes to rank, and this device's own hikes stay exactly as they were.
+  const stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+  const storedBefore = await stored();
+  const ownRanks = await ranks();
+  await page.getByRole('tab', { name: 'Feed', exact: true }).click();
+  await page.getByRole('button', { name: 'Try the demo', exact: true }).click();
+  await page.getByRole('button', { name: 'Rank 7: Mailbox Peak', exact: true }).waitFor();
+  check(!/Test trail/i.test(await ranks()), 'The demo shows none of this device’s hikes');
+  await page.getByText('The hikes are samples, and nothing you add is saved.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'See all 2 ratings of Rattlesnake Ledge', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Close ratings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Feed', exact: true }).click();
+  check(!(await page.getByRole('button', { name: 'Try the demo', exact: true }).count()), 'The demo can’t start twice');
+  await page.getByRole('button', { name: 'Save Mount Tammany to Next up', exact: true }).or(page.getByRole('button', { name: 'Remove Mount Tammany from Next up', exact: true })).click();
+  await page.getByRole('button', { name: 'View Mount Tammany, reviewed by Maya Chen', exact: true }).click();
+  await page.getByRole('button', { name: 'Log this hike', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Loved it', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Difficulty: Hard', exact: true }).click();
+  await save.click();
+  while (await dialog.getByText('Which do you prefer?', { exact: true }).isVisible()) await dialog.getByRole('button', { name: 'I prefer Mount Tammany', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
+  await page.getByRole('button', { name: 'Rank 1: Mount Tammany', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit this hike', exact: true }).click();
+  await dialog.getByRole('radio', { name: 'Not for me', exact: true }).click();
+  await save.click();
+  while (await dialog.getByText('Which do you prefer?', { exact: true }).isVisible()) await dialog.getByRole('button', { name: 'I prefer Mailbox Peak', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByText('Mount Tammany #8 of 8', { exact: false }).waitFor();
+  await page.setViewportSize({ width: 320, height: 700 });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The demo bar fits a narrow viewport');
+  await open('Back to Your rankings');
+  // Signing in from the demo talks about this device's real hikes, not the samples.
+  await page.getByRole('tab', { name: 'Profile', exact: true }).click();
+  await page.getByRole('button', { name: /Sign in or create an account/ }).click();
+  await page.getByText('The 9 hikes on this device will move', { exact: false }).waitFor();
+  check(await stored() === storedBefore, 'The demo saves nothing');
+  await page.getByRole('button', { name: 'Leave demo', exact: true }).click();
+  await page.getByRole('tab', { name: 'Your rankings', exact: true }).click();
+  check(await ranks() === ownRanks, 'Leaving the demo brings this device’s hikes back');
+  await page.getByRole('tab', { name: 'Feed', exact: true }).click();
+  await page.getByRole('button', { name: 'Try the demo', exact: true }).click();
+  check(!/Tammany/.test(await ranks()), 'The demo starts fresh each time');
+  await page.reload();
+  await page.getByRole('button', { name: 'Try the demo', exact: true }).waitFor();
+  check(await stored() === storedBefore, 'Reloading ends the demo and changes nothing');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, repeat visits, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, repeat visits, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout, demo', errors };
 }

@@ -47,7 +47,7 @@ export function PhotoPicker({ userId, photos, busy, onBusy, onAdd, onRemove }: P
       </View>
       <Text style={s.help}>{photos.length} of {MAX_PHOTOS} · Only you and followers you approve can see them.</Text>
       {!!problem && <Text accessibilityRole="alert" style={s.error}>{problem}</Text>}
-    </> : <Text style={s.signIn}>Sign in from your profile to add photos. You can add them to this hike later.</Text>}
+    </> : <Text style={s.signIn}>Sign in from your profile to add photos. You can add them to saved hikes later.</Text>}
   </View>;
 }
 

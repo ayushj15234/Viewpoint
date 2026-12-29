@@ -27,7 +27,7 @@ npx expo export --platform web
 npm run test:web
 ```
 
-`current-flows.js` covers the sample feed, missing photos, the hike search, the log form, comparisons, the seven-hike score unlock, editing, filters, settings, saving across a refresh and two tabs, a 320px screen and the laptop layout. Sample photos are blocked and the hike search is faked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.
+`current-flows.js` covers the sample feed, missing photos, the hike search, the log form, comparisons, the seven-hike score unlock, editing, filters, settings, saving across a refresh and two tabs, a 320px screen, the laptop layout and the demo, including that it leaves saved hikes alone. Sample photos are blocked and the hike search is faked on purpose, so the test does not depend on another website. It tests the shared code in a browser and does not replace trying the app on a phone.
 
 ## Account test
 

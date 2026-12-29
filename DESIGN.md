@@ -1,6 +1,6 @@
 # Viewpoint design
 
-Native app screen, operate mode. Restrained social-list conventions: system typography, flat content rows, cream and white surfaces, and a single evergreen action color. Signed in, the feed shows the hikes of people you follow. Signed out, it shows explicitly labeled fictional reviews. No decorative metrics.
+Native app screen, operate mode. Restrained social-list conventions: system typography, flat content rows, cream and white surfaces, and a single evergreen action color. Signed in, the feed shows the hikes of people you follow. Signed out, it shows explicitly labeled fictional reviews, under a card with Try the demo. The demo opens Rankings with seven sample trails, and a bar on top of every screen says it is a demo and offers Leave demo. It lives in memory only, so hikes saved on the device are never touched. No decorative metrics.
 
 Tokens: background #FAF8F1; ink #20382C; secondary #5F6E63; action #173F32; divider #D6DCCE. Main spacing 24, control minimum 48, input radius 10, button radius 12. Screen titles 34/700; body 16–17. Typography scales with system settings.
 
