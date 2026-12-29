@@ -3,9 +3,10 @@ import { Hike } from './hikes';
 import { serverUrl } from './hikeSearch';
 
 export type Suggestion = { name: string; location: string; miles: number; climb_feet: number; difficulty: number; lat: number; lon: number; why: string };
+export type Suggestions = { state: string | null; in_state: Suggestion[]; other_states: Suggestion[] };
 
 // The last answer, so opening the list again doesn't ask again.
-let last: { body: string; suggestions: Suggestion[] } | undefined;
+let last: { body: string; suggestions: Suggestions } | undefined;
 
 // Asks the Python service in backend/suggestions for trails like the ones someone loved.
 // Notes, photos and dates stay out of the request, and so does who is asking.
@@ -25,7 +26,7 @@ export function useSuggestions(ranked: Hike[]) {
       try {
         const response = await fetch(serverUrl('/api/suggestions'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal });
         if (!response.ok) throw new Error(`Suggestions answered ${response.status}`);
-        const { suggestions } = await response.json();
+        const suggestions: Suggestions = await response.json();
         if (!current) return;
         last = { body, suggestions };
         setAnswer(last);

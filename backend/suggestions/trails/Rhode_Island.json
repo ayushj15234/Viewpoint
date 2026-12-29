@@ -1,0 +1,7 @@
+[
+{"name": "Charlietown Runway Trail", "location": "Washington, Rhode Island", "miles": 1.6, "climb_feet": 10, "difficulty": 1, "lat": 41.3667, "lon": -71.6642, "notable": false},
+{"name": "Lavallee Cross Refuge Trail", "location": "Washington, Rhode Island", "miles": 2.4, "climb_feet": 20, "difficulty": 1, "lat": 41.363, "lon": -71.6652, "notable": false},
+{"name": "Ocean View Loop Trail", "location": "Newport, Rhode Island", "miles": 1.5, "climb_feet": 30, "difficulty": 1, "lat": 41.475, "lon": -71.2445, "notable": false},
+{"name": "Warner Trail", "location": "Providence, Rhode Island", "miles": 7.5, "climb_feet": 760, "difficulty": 3, "lat": 42.0093, "lon": -71.403, "notable": false},
+{"name": "Watchaug Pond Trail", "location": "Washington, Rhode Island", "miles": 1.1, "climb_feet": 40, "difficulty": 1, "lat": 41.3706, "lon": -71.6842, "notable": false}
+]

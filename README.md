@@ -53,18 +53,19 @@ The code is in [frontend/src/ranking.ts](frontend/src/ranking.ts).
 
 ## Suggestions
 
-**Hikes you might like** compares about 1,000 real trails with your own ratings. It is a small Python service, and the demo uses it too.
+**Hikes you might like** compares about 29,000 real trails across the United States with your own ratings. One tab covers your state, and the other covers the rest of the country. It is a small Python service, and the demo uses it too.
 
 ![Suggested hikes in the demo, each with a reason](docs/suggestions-laptop.png)
 
 - **Closest match:** each trail gets a similarity from 0 to 1 to every hike you loved. Length counts 40%, difficulty 40% and being in the same county 20%.
 - **What you disliked counts too:** a trail loses points for being like one you rated Not for me.
 - **Variety:** your loved hikes take turns, favorite first, so one of them doesn't fill the list.
+- **Your state:** it is the one most of your hikes are in. From other states you only see trails run by the National Park Service and National Recreation Trails, one per state.
 - **Real data:** a Python script reads trail lines from US Geological Survey maps, measures each trail's length and climb, and turns them into a difficulty with [Shenandoah National Park's formula](https://home.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm).
 
-For now it covers Washington State only. Lengths and climbs are estimates, and the map can miss part of a trail.
+Lengths and climbs are estimates, and the maps can miss a trail or part of one.
 
-The code is in [backend/suggestions/](backend/suggestions): `recommend.py` picks the trails, `api.py` answers the app, and `build_trails.py` makes the trail list.
+The code is in [backend/suggestions/](backend/suggestions): `recommend.py` picks the trails, `api.py` answers the app, and `build_trails.py` makes the trail lists.
 
 ## Screens
 

@@ -457,7 +457,7 @@ async page => {
   await ben.tab.getByText(/^Nothing here yet/).waitFor();
 
   // A suggestion can be saved to the account, and shows as saved after a refresh.
-  await ana.tab.route('**/api/suggestions', route => route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { suggestions: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Lake Serene. This one is about as hard.' }] } }));
+  await ana.tab.route('**/api/suggestions', route => route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { state: 'Washington', in_state: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Lake Serene. This one is about as hard.' }], other_states: [] } }));
   await ana.openTab(/^Your lists/);
   await ana.button('For you').click();
   await ana.button('Save Twin Falls to Next up').click();

@@ -21,7 +21,7 @@ async page => {
   await page.route('**/api/suggestions', route => {
     asked = route.request().postDataJSON();
     if (suggestionsDown) return route.fulfill({ status: 503, body: 'busy' });
-    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { suggestions: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 1810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Rattlesnake Ledge. This one is about as long.' }] } });
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { state: 'Washington', in_state: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 1810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Rattlesnake Ledge. This one is about as long.' }], other_states: [{ name: 'Rim Rock Trail', location: 'Teton, Wyoming', miles: 4, climb_feet: 700, difficulty: 2, lat: 43.7, lon: -110.7, why: 'You loved Rattlesnake Ledge. This one is about as long.' }] } });
   });
   await page.goto('http://localhost:8095');
   await page.getByText('Photo unavailable', { exact: true }).first().waitFor();
@@ -335,6 +335,10 @@ async page => {
   await page.setViewportSize({ width: 320, height: 700 });
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Suggestions fit a narrow viewport');
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Other states', exact: true }).click();
+  await page.getByText('Teton, Wyoming', { exact: true }).waitFor();
+  check(!(await page.getByText('Twin Falls', { exact: true }).count()), 'Other states leaves out the home state');
+  await page.getByRole('button', { name: 'In Washington', exact: true }).click();
   await page.getByRole('button', { name: 'Log Twin Falls', exact: true }).click();
   await dialog.getByText('Twin Falls', { exact: true }).waitFor();
   await cancel.click();
