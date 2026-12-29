@@ -27,6 +27,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:web
 
+  suggestions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/suggestions/requirements-dev.txt
+      - run: python -m pytest backend
+
   # Runs the database on the test machine, so nothing here touches the real one.
   accounts:
     runs-on: ubuntu-latest

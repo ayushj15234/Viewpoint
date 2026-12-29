@@ -45,3 +45,8 @@ yarn-error.*
 
 # Browser test artifacts
 /.playwright-cli/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/

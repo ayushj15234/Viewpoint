@@ -456,6 +456,21 @@ async page => {
   await ben.button('Want to hike').click();
   await ben.tab.getByText(/^Nothing here yet/).waitFor();
 
+  // A suggestion can be saved to the account, and shows as saved after a refresh.
+  await ana.tab.route('**/api/suggestions', route => route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { suggestions: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Lake Serene. This one is about as hard.' }] } }));
+  await ana.openTab(/^Your lists/);
+  await ana.button('For you').click();
+  await ana.button('Save Twin Falls to Next up').click();
+  await ana.button('Remove Twin Falls from Next up').waitFor();
+  await ana.tab.waitForTimeout(500);
+  await ana.tab.reload();
+  await ana.openTab(/^Your lists/);
+  await ana.button('Want to hike').click();
+  await ana.button('Log Twin Falls').waitFor();
+  await ana.button('For you').click();
+  await ana.button('Remove Twin Falls from Next up').click();
+  await ana.button('Save Twin Falls to Next up').waitFor();
+
   await friends(ben);
   await ben.field('Find people by name').fill('ana m');
   await ben.button('Open Ana M’s profile').first().click();
@@ -562,5 +577,5 @@ async page => {
   await laptop.openTab('Feed');
   await page.getByRole('heading', { name: 'From your people', exact: true }).waitFor();
   check(errors.length === 0, errors.join('\n'));
-  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, following, the friends feed, the want to hike list, both Google buttons' };
+  return { flows: 'hikes moved into a new account, sign up, sign in, staying signed in, a second device, edits, offline and retry, names, sign out, a second person in the same browser, repeat visits on two devices, two tabs, bio and photo, photos on hikes, other people’s access to them, following, the friends feed, the want to hike list, saving a suggestion, both Google buttons' };
 }

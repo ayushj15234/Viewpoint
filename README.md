@@ -8,6 +8,7 @@ A social hiking journal for the web and phones. Log a hike, choose between it an
 
 - **Rank by comparing.** Scores come from choosing between two of your own hikes, not from stars.
 - **Remember every visit.** Log the same trail again, and each visit keeps its own date, rating, notes and photos.
+- **Find your next hike.** Viewpoint suggests real trails like the ones you loved, and says why.
 - **See your friends' hikes.** Follow people, and their hikes show in your feed once they accept.
 - **Private by default.** Only followers you approve can see your hikes.
 - **Honest reviews.** Hikes can be edited but never deleted.
@@ -18,6 +19,7 @@ Works in a browser on laptops and phones. Google sign-in is open to invited test
 
 - [How it works](#how-it-works)
 - [Ranking](#ranking)
+- [Suggestions](#suggestions)
 - [Screens](#screens)
 - [Privacy](#privacy)
 - [Built with](#built-with)
@@ -49,12 +51,27 @@ Works in a browser on laptops and phones. Google sign-in is open to invited test
 
 The code is in [frontend/src/ranking.ts](frontend/src/ranking.ts).
 
+## Suggestions
+
+**Hikes you might like** compares about 1,000 real trails with your own ratings. It is a small Python service, and the demo uses it too.
+
+![Suggested hikes in the demo, each with a reason](docs/suggestions-laptop.png)
+
+- **Closest match:** each trail gets a similarity from 0 to 1 to every hike you loved. Length counts 40%, difficulty 40% and being in the same county 20%.
+- **What you disliked counts too:** a trail loses points for being like one you rated Not for me.
+- **Variety:** your loved hikes take turns, favorite first, so one of them doesn't fill the list.
+- **Real data:** a Python script reads trail lines from US Geological Survey maps, measures each trail's length and climb, and turns them into a difficulty with [Shenandoah National Park's formula](https://home.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm).
+
+For now it covers Washington State only. Lengths and climbs are estimates, and the map can miss part of a trail.
+
+The code is in [backend/suggestions/](backend/suggestions): `recommend.py` picks the trails, `api.py` answers the app, and `build_trails.py` makes the trail list.
+
 ## Screens
 
 | Screen | What it's for |
 | --- | --- |
 | Feed | Hikes from the people you follow, newest first. Signed out, it shows labeled samples |
-| Your lists | Your ranked hikes with filters, and a private Want to hike list |
+| Your lists | Your ranked hikes with filters, a private Want to hike list, and hikes you might like |
 | Log a hike | Search, rate and compare |
 | Rankings | Your trails in order, with their scores |
 | Profile | Your account, photo and bio, friends and follow requests, and settings |
@@ -70,6 +87,7 @@ The code is in [frontend/src/ranking.ts](frontend/src/ranking.ts).
 
 - **Rules in the database:** every table has row level security, which checks each row before anyone can read or change it. The rules hold even if the app has a bug.
 - **Photos:** they are shrunk on your device, which also removes hidden details such as location, and kept in private storage.
+- **Suggestions:** the service gets the name, place, rating, difficulty and length of your hikes when you open them. It isn't told who you are, and it stores nothing.
 - **Tested:** a test tries to read, change and delete data as an owner, a stranger, a pending follower, an approved follower and a signed-out visitor.
 
 ## Built with
@@ -78,6 +96,7 @@ The code is in [frontend/src/ranking.ts](frontend/src/ranking.ts).
 | --- | --- |
 | App | Expo, React Native and TypeScript, with one codebase for the web and phones |
 | Accounts, database and photos | Supabase (Postgres) |
+| Suggestions | Python and FastAPI, tested with pytest |
 | Hike search | A Vercel function that calls Geoapify |
 | Hosting | Vercel |
 | Automatic checks | GitHub Actions and Playwright |
@@ -94,7 +113,7 @@ npm install
 npm run web        # http://localhost:8081/
 ```
 
-This uses the live database and the live site's hike search. To open the app on a phone, run `npm start` and scan the QR code with Expo Go. Google sign-in works on the website only.
+This uses the live database and the live site's hike search and suggestions. To open the app on a phone, run `npm start` and scan the QR code with Expo Go. Google sign-in works on the website only.
 
 | Script | What it does |
 | --- | --- |
@@ -105,7 +124,14 @@ This uses the live database and the live site's hike search. To open the app on 
 | `npm run test:web` | Clicks through the built website in a real browser |
 | `npm run test:accounts` | Tests accounts, friends and the feed against a local copy of the database |
 
-The last two need some setup first: see [frontend/tests/README.md](frontend/tests/README.md). GitHub runs all the checks on every push.
+To test the suggestions, run this in the main folder with Python 3.12 or newer:
+
+```sh
+pip install -r backend/suggestions/requirements-dev.txt
+python -m pytest backend
+```
+
+`test:web` and `test:accounts` need some setup first: see [frontend/tests/README.md](frontend/tests/README.md). GitHub runs all the checks on every push.
 
 To host your own copy, add a free [Geoapify](https://www.geoapify.com/) key in Vercel as `GEOAPIFY_API_KEY`. Secret keys never go in this repository. The Supabase key in the app is a publishable one, which is meant to be public.
 
@@ -116,8 +142,9 @@ frontend/            the app
 frontend/src/        screens, ranking, and saving and syncing hikes
 frontend/tests/      tests
 backend/             the hike search
+backend/suggestions/ the Python service that suggests hikes
 backend/supabase/    database tables, access rules and their tests
-api/                 a one-line link to backend/, where Vercel looks for server code
+api/                 one-line links to backend/, where Vercel looks for server code
 docs/                pictures on this page
 vercel.json          how Vercel builds the site
 ```
@@ -130,6 +157,7 @@ More docs:
 ## Credits
 
 - Hike search by [Geoapify](https://www.geoapify.com/), with data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- Suggested trails and county borders from the [US Geological Survey](https://www.usgs.gov/national-digital-trails) (public domain). Heights are 3DEP and SRTM terrain data courtesy of the U.S. Geological Survey, through [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS.
 - Sample feed photos from [Unsplash](https://unsplash.com/). They show scenery, not the named trails.
 - Icons from Feather and Font Awesome, through Expo.
 

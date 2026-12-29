@@ -33,11 +33,11 @@ export function matchesQuery(query: string, { name, location }: Trail): boolean 
   return typed.every(word => all.some(part => part.startsWith(word))) && typed.some(word => named.some(part => part.startsWith(word)));
 }
 
-// The search runs in backend/hikes.ts on Vercel. Phones and localhost have no server of their own, so they use the live site's.
+// The server code in backend/ runs on Vercel. Phones and localhost have no server of their own, so they use the live site's.
 const LIVE_SITE = 'https://viewpoint-kohl.vercel.app';
-function searchUrl() {
+export function serverUrl(path: string) {
   const page = typeof window === 'undefined' ? undefined : window.location;
-  return page?.protocol === 'https:' ? '/api/hikes' : `${LIVE_SITE}/api/hikes`;
+  return page?.protocol === 'https:' ? path : LIVE_SITE + path;
 }
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -61,7 +61,7 @@ export async function searchTrails(text: string, state: string | undefined, isCu
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(`${searchUrl()}?${query}`, { signal: controller.signal });
+      const response = await fetch(`${serverUrl('/api/hikes')}?${query}`, { signal: controller.signal });
       if (!response.ok) throw new Error(`Search answered ${response.status}`);
       const { trails } = await response.json();
       answers.set(query, trails);

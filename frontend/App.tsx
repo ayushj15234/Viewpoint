@@ -49,7 +49,7 @@ export default function App() {
   const [postId, setPostId] = useState<string | null>(null);
   // Read from the feed, so losing access closes it.
   const post = feed.posts?.find(item => item.hike.id === postId);
-  const [listStart, setListStart] = useState<'Ranked' | 'Want to hike'>('Ranked');
+  const [listStart, setListStart] = useState<'Ranked' | 'Want to hike' | 'For you'>('Ranked');
   const [selected, setSelectedHike] = useState<Hike | FriendReview | null>(null);
   // Read from the list, so an open hike shows its latest edits.
   const logged = hikes.find(hike => hike.id === selected?.id);
@@ -104,7 +104,7 @@ export default function App() {
             <View style={[s.flex, (account || settings || showFriends || post || selectedHike) && s.hidden]}>
               {!wide && <Header onSettings={openSettings} />}
               <View style={[s.flex, wide && s.wideScreen]}>
-                {tab === 'Friends' && user ? <FriendFeed key={user.id} feed={feed} people={people} saves={saves} onOpen={item => setPostId(item.hike.id)} onFriends={() => setFriends(true)} onWanted={() => openList('Want to hike')} /> : tab === 'Friends' ? <HomeScreen key={String(inDemo)} intro={!inDemo && <TryDemo onStart={startDemo} />} saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} /> : tab === 'Profile' ? <ProfileScreen demo={inDemo} profile={profile} signedIn={Boolean(user)} status={status} friends={friendsText} onFriends={() => setFriends(true)} onAccount={() => setAccount(true)} hikes={trails} savedCount={user ? saves.wanted?.length ?? 0 : saved.length} onLists={() => openList('Ranked')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists key={listStart} demo={inDemo} start={listStart} saves={user && saves} onLog={openLog} hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
+                {tab === 'Friends' && user ? <FriendFeed key={user.id} feed={feed} people={people} saves={saves} onOpen={item => setPostId(item.hike.id)} onFriends={() => setFriends(true)} onWanted={() => openList('Want to hike')} /> : tab === 'Friends' ? <HomeScreen key={String(inDemo)} intro={!inDemo && <TryDemo onStart={startDemo} />} saved={saved} onSave={toggleSaved} onOpen={setSelectedHike} /> : tab === 'Rankings' ? <RankingsScreen hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} onOpen={setSelectedHike} onAdd={() => openLog()} onSuggested={() => openList('For you')} /> : tab === 'Profile' ? <ProfileScreen demo={inDemo} profile={profile} signedIn={Boolean(user)} status={status} friends={friendsText} onFriends={() => setFriends(true)} onAccount={() => setAccount(true)} hikes={trails} savedCount={user ? saves.wanted?.length ?? 0 : saved.length} onLists={() => openList('Ranked')} onRankings={() => setTab('Rankings')} onSettings={openSettings} /> : <YourLists key={listStart} demo={inDemo} start={listStart} saves={user && saves} onLog={openLog} hikes={trails} onRating={setRatingsOf} visitsOf={visitsOf} saved={friendReviews.filter(hike => saved.includes(hike.id))} onOpen={setSelectedHike} />}
               </View>
               {!wide && <BottomNav tab={tab} onTab={openTab} onLog={() => openLog()} requests={people.requests} />}
             </View>

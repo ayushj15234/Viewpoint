@@ -1,0 +1,8 @@
+# For the tests and for build_trails.py. The live service only needs api/requirements.txt.
+-r ../../api/requirements.txt
+httpx2==2.18.4
+networkx==3.7
+numpy==2.5.3
+pyshp==3.2.0
+pytest==9.1.1
+shapely==2.2.0

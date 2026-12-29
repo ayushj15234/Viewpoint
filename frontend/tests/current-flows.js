@@ -15,6 +15,14 @@ async page => {
     const trail = { name: query.replace(/\b[a-z]/g, letter => letter.toUpperCase()), location: 'Ulster, New York' };
     return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { trails: query.startsWith('nothing') ? [] : [trail] } });
   });
+  // So does the Python service that suggests hikes. Its own tests are in backend/suggestions.
+  let asked;
+  let suggestionsDown = true;
+  await page.route('**/api/suggestions', route => {
+    asked = route.request().postDataJSON();
+    if (suggestionsDown) return route.fulfill({ status: 503, body: 'busy' });
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: { suggestions: [{ name: 'Twin Falls', location: 'King, Washington', miles: 3.8, climb_feet: 1810, difficulty: 2, lat: 47.45, lon: -121.7, why: 'You loved Rattlesnake Ledge. This one is about as long.' }] } });
+  });
   await page.goto('http://localhost:8095');
   await page.getByText('Photo unavailable', { exact: true }).first().waitFor();
   check(await page.getByRole('button', { name: /^View .*reviewed by/ }).count() === 3, 'Feed shows three sample reviews');
@@ -317,6 +325,20 @@ async page => {
   await page.getByText('The hikes are samples, and nothing you add is saved.', { exact: false }).waitFor();
   await page.getByRole('button', { name: 'See all 2 ratings of Rattlesnake Ledge', exact: true }).click();
   await dialog.getByRole('button', { name: 'Close ratings', exact: true }).click();
+  // Suggestions: a failed answer can be retried, and only what is needed is sent.
+  await page.getByRole('button', { name: /Hikes you might like/ }).click();
+  await page.getByText('Couldn’t get suggestions.', { exact: false }).waitFor();
+  suggestionsDown = false;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await page.getByText('3.8 mi · 1,810 ft climb · Fairly easy', { exact: true }).waitFor();
+  check(asked.hikes.length === 7 && asked.hikes[0].name === 'Skyline Trail' && asked.hikes.every(hike => Object.keys(hike).sort().join() === 'difficulty,location,miles,name,sentiment'), 'Suggestions get the ranking without notes, dates or photos');
+  await page.setViewportSize({ width: 320, height: 700 });
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Suggestions fit a narrow viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Log Twin Falls', exact: true }).click();
+  await dialog.getByText('Twin Falls', { exact: true }).waitFor();
+  await cancel.click();
+  await dialog.waitFor({ state: 'hidden' });
   await page.getByRole('tab', { name: 'Feed', exact: true }).click();
   check(!(await page.getByRole('button', { name: 'Try the demo', exact: true }).count()), 'The demo can’t start twice');
   await page.getByRole('button', { name: 'Save Mount Tammany to Next up', exact: true }).or(page.getByRole('button', { name: 'Remove Mount Tammany from Next up', exact: true })).click();
@@ -353,5 +375,5 @@ async page => {
   await page.getByRole('button', { name: 'Try the demo', exact: true }).waitFor();
   check(await stored() === storedBefore, 'Reloading ends the demo and changes nothing');
   check(errors.length === 0, errors.join('\n'));
-  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, repeat visits, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout, demo', errors };
+  return { passed: true, flows: 'sample feed, photo fallback, hike search, prefilled log, discard warning, settings, bookmarks, location filter, validation, seven logs, repeat visits, binary comparisons, score unlock, duration filter, editing, saved after refresh, two tabs, 320px layout, laptop layout, demo, suggestions', errors };
 }
